@@ -1,0 +1,23 @@
+{
+  // Project overrides merge over the global file.
+  "model": "new/model",
+  "small_model": "new/small",
+  "provider": {
+    "acme": {
+      "name": "Project Acme",
+      "options": {
+        "baseURL": "https://project.test/v1",
+        "headers": {
+          "X-B": "2",
+          "X-Shared": "project"
+        }
+      },
+      "models": {
+        "acme-large": {
+          "limit": {"context": 99999},
+          "options": {"b": 2, "shared": "project"}
+        }
+      }
+    }
+  }
+}

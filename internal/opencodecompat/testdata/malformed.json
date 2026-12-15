@@ -1,0 +1,11 @@
+{
+  "provider": {
+    "acme": {
+      "options": {
+        "apiKey": "sk-super-secret-value"
+      }
+    }
+  },
+  "model": "broken"
+  "extra": true
+}

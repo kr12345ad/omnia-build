@@ -1,0 +1,25 @@
+{
+  "anthropic": {
+    "models": {
+      "claude-x": {
+        "name": "Claude X",
+        "tool_call": true,
+        "reasoning": true,
+        "modalities": {"input": ["text", "image"], "output": ["text"]},
+        "limit": {"context": 200000, "output": 64000},
+        "cost": {"input": 3, "output": 15}
+      }
+    }
+  },
+  "deepseek": {
+    "models": {
+      "deepseek-x": {
+        "name": "DeepSeek X",
+        "tool_call": true,
+        "reasoning": true,
+        "limit": {"context": 131072, "output": 8192},
+        "cost": {"input": 0.5, "output": 1.5}
+      }
+    }
+  }
+}
