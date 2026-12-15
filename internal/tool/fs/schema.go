@@ -18,7 +18,7 @@ func (t *ReadTool) Schema() core.ToolSchema {
 
 - Prefer relative paths for files inside the session working directory; absolute for targets outside it
 - Reads up to %d lines from the start by default and caps every read at %dKB; when you already know which part of a large file you need, read just that part with offset/limit
-- Read output has a line-number and tab prefix; strip it for Edit and preserve the rest exactly
+- Read output has a line-number and tab prefix; strip it for Edit and preserve the rest exactly. Pass anchors=true to prefix each line with <line>:<hash>| for Patch
 - Lines over %d characters end with “%s” and cannot be copied into an Edit
 - Do not re-read a file to verify your own Edit/Write — a failed change errors, and successful results keep your view current
 - Supports image files (png, jpg, jpeg, gif, webp); images are returned directly as visual attachments`, maxReadLines, maxReadBytes/1024, maxLineLen, lineTruncationMarker),
@@ -36,6 +36,10 @@ func (t *ReadTool) Schema() core.ToolSchema {
 				"limit": map[string]any{
 					"type":        "integer",
 					"description": "The number of lines to read. Only provide if the file is too large to read at once.",
+				},
+				"anchors": map[string]any{
+					"type":        "boolean",
+					"description": "When true, prefix each line with <line>:<2-char base36 hash>| for use in Patch hunks[].at. Default false leaves output unchanged.",
 				},
 			},
 			"required": []string{"file_path"},
@@ -84,6 +88,86 @@ func (t *EditTool) Schema() core.ToolSchema {
 				},
 			},
 			"required": []string{"file_path", "edits"},
+		},
+	}
+}
+
+// Schema returns the model-facing tool definition for Patch.
+func (t *PatchTool) Schema() core.ToolSchema {
+	return core.ToolSchema{
+		Name: "Patch",
+		Description: `Apply line-anchored hunks to one or more files atomically, optionally verifying afterwards.
+
+- Get anchors from Read with anchors=true: each line starts with <line>:<hash>|. Use that exact at anchor.
+- Hunks resolve against the original file, not against earlier hunks. at names the 1-based anchor line; delete removes that many lines starting there; insert adds lines before the anchor (delete 0 inserts without removing).
+- Every anchor hash must match current content; stale anchors fail with expected/actual hashes before anything is written. Non-overlapping hunks in one file may be given in any order.
+- All files stage in memory first and are committed together; a failure rolls back earlier files. Preserve CRLF/LF line endings and final-newline behavior; mixed line endings are rejected.
+- Optional verify runs gofmt, go build, and targeted go test for affected Go packages in the same call.`,
+		Definition: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"files": map[string]any{
+					"type":        "array",
+					"minItems":    1,
+					"description": "Files to patch atomically as one set.",
+					"items": map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"path": map[string]any{
+								"type":        "string",
+								"description": "File path (relative paths resolve from the current working directory).",
+							},
+							"hunks": map[string]any{
+								"type":        "array",
+								"minItems":    1,
+								"description": "Non-overlapping hunks resolved against the original file.",
+								"items": map[string]any{
+									"type": "object",
+									"properties": map[string]any{
+										"at": map[string]any{
+											"type":        "string",
+											"description": "Anchor from Read anchors=true, formatted <line>:<2-char base36 hash>.",
+										},
+										"delete": map[string]any{
+											"type":        "integer",
+											"minimum":     0,
+											"description": "Number of lines to remove starting at the anchor line (0 keeps the line).",
+										},
+										"insert": map[string]any{
+											"type":        "array",
+											"items":       map[string]any{"type": "string"},
+											"description": "Replacement lines without line endings (empty or omitted deletes).",
+										},
+									},
+									"required": []string{"at", "delete"},
+								},
+							},
+						},
+						"required": []string{"path", "hunks"},
+					},
+				},
+				"verify": map[string]any{
+					"type":        "object",
+					"description": "Optional verification run immediately after the patch is written.",
+					"properties": map[string]any{
+						"build": map[string]any{
+							"type":        "boolean",
+							"description": "Run go build for affected Go packages.",
+						},
+						"tests": map[string]any{
+							"type":        []string{"boolean", "string"},
+							"description": "Run go test: false/off disables, true runs all tests, or a string is a go test -run regexp.",
+						},
+					},
+				},
+				"timeout_ms": map[string]any{
+					"type":        "integer",
+					"minimum":     1,
+					"maximum":     maxShellTimeoutMS,
+					"description": fmt.Sprintf("Verification deadline in ms (default %d, max %d).", defaultShellTimeoutMS, maxShellTimeoutMS),
+				},
+			},
+			"required": []string{"files"},
 		},
 	}
 }

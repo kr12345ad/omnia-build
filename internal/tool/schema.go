@@ -9,6 +9,7 @@ const (
 	ToolWebSearch = "WebSearch"
 	ToolEdit      = "Edit"
 	ToolWrite     = "Write"
+	ToolPatch     = "Patch"
 
 	ToolBash        = "Bash"
 	ToolPowerShell  = "PowerShell"
@@ -52,7 +53,7 @@ type SchemaOptions struct {
 // guards the reverse: a registered tool must not be missing from this order.
 // Bash and PowerShell share a slot; whichever the platform lacks is skipped.
 var builtinToolOrder = []string{
-	ToolRead, ToolWebFetch, ToolWebSearch, ToolEdit, ToolWrite, ToolBash, ToolPowerShell, ToolAskUserQuestion,
+	ToolRead, ToolWebFetch, ToolWebSearch, ToolEdit, ToolWrite, ToolPatch, ToolBash, ToolPowerShell, ToolAskUserQuestion,
 	ToolSkill,
 	ToolAgent, ToolAgentStop, ToolSendMessage,
 	ToolCron,

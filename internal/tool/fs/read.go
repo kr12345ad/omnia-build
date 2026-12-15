@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/genai-io/san/internal/image"
+	"github.com/genai-io/san/internal/patch"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"
 	"github.com/genai-io/sdk-go/pkg/ai"
@@ -57,6 +58,7 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 
 	offset := tool.GetInt(params, "offset", 0)
 	limit := tool.GetInt(params, "limit", maxReadLines)
+	withAnchors := tool.GetBool(params, "anchors")
 
 	// Get file info
 	info, err := os.Stat(filePath)
@@ -144,14 +146,20 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 			runes := []rune(text)
 			text = string(runes[:min(len(runes), maxLineLen)]) + lineTruncationMarker
 		}
+		rawText := text
+		lineType := toolresult.LineNormal
+		if withAnchors {
+			text = fmt.Sprintf("%d:%s|%s", lineNo, patch.FormatHash(patch.HashLine(rawText)), rawText)
+			lineType = toolresult.LineAnchored
+		}
 
 		lines = append(lines, toolresult.ContentLine{
 			LineNo: lineNo,
 			Text:   text,
-			Type:   toolresult.LineNormal,
+			Type:   lineType,
 		})
 		readCount++
-		emittedBytes += len(text) + 8 // content plus the line-number prefix
+		emittedBytes += len(rawText) + 8 // content plus the line-number prefix
 	}
 
 	recordFileRead(filePath, info, ctx)
@@ -176,10 +184,19 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 		resultNote = fmt.Sprintf("(output truncated at line %d; continue with offset=%d)", lastLine, lastLine+1)
 	}
 
-	// Build content string for hook response
+	// Build content string for hook response. Anchored reads keep the raw file
+	// text in the hook payload; anchors are only a display prefix.
 	var hookBuf strings.Builder
 	for _, l := range lines {
-		hookBuf.WriteString(l.Text)
+		if l.Type == toolresult.LineAnchored {
+			if _, after, ok := strings.Cut(l.Text, "|"); ok {
+				hookBuf.WriteString(after)
+			} else {
+				hookBuf.WriteString(l.Text)
+			}
+		} else {
+			hookBuf.WriteString(l.Text)
+		}
 		hookBuf.WriteByte('\n')
 	}
 	contentForHook := hookBuf.String()
