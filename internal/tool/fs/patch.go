@@ -124,7 +124,7 @@ func (t *PatchTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 	if len(staged.Files) == 1 {
 		subtitle = staged.Files[0].Path
 	}
-	return toolresult.ToolResult{
+	result := toolresult.ToolResult{
 		Success:      success,
 		Output:       output,
 		Error:        errMsg,
@@ -138,6 +138,11 @@ func (t *PatchTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 			Duration:  time.Since(start),
 		},
 	}
+	paths := make([]string, len(staged.Files))
+	for i, f := range staged.Files {
+		paths[i] = f.Path
+	}
+	return withAutoLSP(ctx, cwd, paths, result)
 }
 
 func (t *PatchTool) Execute(ctx context.Context, params map[string]any, cwd string) toolresult.ToolResult {

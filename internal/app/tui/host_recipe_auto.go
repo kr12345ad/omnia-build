@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,11 +15,65 @@ import (
 	"github.com/genai-io/san/internal/setting"
 )
 
-// maybeCaptureRecipe learns one deterministic recipe from a long session when
-// the user has explicitly enabled /recipe auto. It never binds the recipe and
-// never widens permissions; the user reviews it through /recipe.
+func (h *Host) handleRecipeAuto(arg string) {
+	arg = strings.ToLower(strings.TrimSpace(arg))
+	switch arg {
+	case "on", "enable":
+		h.recipeAuto = true
+	case "off", "disable":
+		h.recipeAuto = false
+	case "":
+		h.recipeAuto = !h.recipeAuto
+	default:
+		n, err := strconv.Atoi(arg)
+		if err != nil || n < 1 || n > setting.MaxRecipeAfterMessages {
+			h.addNotice(chat.NoticeInfo, fmt.Sprintf("Usage: /recipe auto [on | off | 1-%d]", setting.MaxRecipeAfterMessages))
+			return
+		}
+		h.recipeAuto = true
+		h.recipeAfterMessages = n
+	}
+	if h.recipeAfterMessages <= 0 {
+		h.recipeAfterMessages = setting.DefaultRecipeAfterMessages
+	}
+	if err := setting.SaveRecipeSettings(h.cwd, setting.ScopeUser, setting.RecipeSettings{
+		Auto:          &h.recipeAuto,
+		AfterMessages: h.recipeAfterMessages,
+	}); err != nil {
+		h.addNotice(chat.NoticeWarning, "Recipe auto-learn changed for this session, but saving settings failed: "+err.Error())
+		return
+	}
+	if h.recipeAuto {
+		h.addNotice(chat.NoticeSuccess, fmt.Sprintf(
+			"Recipe auto-learn is on. After %d prompt(s) in a session, Omnia Build saves the working style locally.",
+			h.recipeCaptureThreshold(),
+		))
+	} else {
+		h.addNotice(chat.NoticeInfo, "Recipe auto-learn is off.")
+	}
+}
+
+func (h *Host) recipeCaptureThreshold() int {
+	if h.recipeAfterMessages > 0 {
+		return h.recipeAfterMessages
+	}
+	return setting.DefaultRecipeAfterMessages
+}
+
+// maybeCaptureRecipe learns one deterministic recipe from a long session.
+// Auto-learn is on by default (opt out with /recipe auto off); a session is
+// captured once after the configured number of user prompts. It never binds
+// the recipe and never widens permissions; the user reviews it through /recipe.
 func (h *Host) maybeCaptureRecipe() {
 	if !h.recipeAuto || h.session == nil {
+		return
+	}
+	sid := h.session.ID()
+	if h.recipeCaptured[sid] {
+		return
+	}
+	evidence, turns := h.recipeEvidence()
+	if turns < h.recipeCaptureThreshold() {
 		return
 	}
 	if h.recipes == nil || h.recipeBindings == nil {
@@ -26,13 +81,13 @@ func (h *Host) maybeCaptureRecipe() {
 			return
 		}
 	}
-	sid := h.session.ID()
-	if h.recipeCaptured[sid] {
-		return
-	}
-	evidence, turns := h.recipeEvidence()
-	if turns < 6 {
-		return
+	// An automatic recipe owned by this session acts like Omnia's persisted
+	// capture marker: reopening a captured session must not capture again.
+	for _, r := range h.recipes.List() {
+		if r.Source == recipe.SourceAuto && r.SourceSessionID == sid {
+			h.recipeCaptured[sid] = true
+			return
+		}
 	}
 	bindings := h.recipeBindings.ForSession(sid)
 	boundID := ""

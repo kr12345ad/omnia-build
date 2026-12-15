@@ -142,6 +142,8 @@ type Data struct {
 	AutoPilot AutoPilotSettings `json:"autoPilot,omitzero"`
 	// LastOperationMode is the user-wide mode restored when starting a new session.
 	LastOperationMode string `json:"lastOperationMode,omitempty"`
+	// Recipe configures automatic Workspace Recipe capture from long sessions.
+	Recipe RecipeSettings `json:"recipe,omitzero"`
 }
 
 // AutoPilotSettings tunes the autopilot copilot. Every field is optional;
@@ -852,6 +854,7 @@ func (s *Data) Clone() *Data {
 	dst.Permissions.Deny = slices.Clone(s.Permissions.Deny)
 	dst.Permissions.Ask = slices.Clone(s.Permissions.Ask)
 	dst.AutoPilot = s.AutoPilot.Clone()
+	dst.Recipe.Auto = clonePtr(s.Recipe.Auto)
 	dst.AllowBypass = clonePtr(s.AllowBypass)
 	dst.AutoUpdate = clonePtr(s.AutoUpdate)
 	dst.AutoMemory = clonePtr(s.AutoMemory)

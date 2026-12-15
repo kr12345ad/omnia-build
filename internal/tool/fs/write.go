@@ -150,7 +150,7 @@ func (t *WriteTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 	changes := perm.GenerateDiff(filePath, oldContent, content)
 	storedDiff, truncatedDiffLines := perm.CapUnifiedDiff(changes.UnifiedDiff, maxStoredDiffLines)
 
-	return toolresult.ToolResult{
+	result := toolresult.ToolResult{
 		Success: true,
 		Output:  action + " " + filePath + " (" + strconv.Itoa(lineCount) + " lines)" + resultNote,
 		Details: toolresult.FileChangeDetails{
@@ -176,6 +176,7 @@ func (t *WriteTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 			Duration:  duration,
 		},
 	}
+	return withAutoLSP(ctx, cwd, []string{filePath}, result)
 }
 
 // Execute implements the Tool interface (for permission-unaware execution)

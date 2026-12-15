@@ -312,18 +312,21 @@ there is no package singleton.
   including `SystemForSession(sessionID)` in the session's system prompt;
   clearing or replacing a session calls `Clear` or `Set` and refreshes the
   prompt from the new snapshot.
-- Capture is opt-in: a host that enables auto-learn builds `CaptureInput` from
-  the session metadata, evidence and `store.List()`/`bindings.ForSession`, calls
-  `SelectCapture`, and persists with `ApplyCapture`. The selection function is
-  deterministic and safe to call at turn end or on demand. Nothing in this
-  package starts a capture automatically.
+- Capture: a host builds `CaptureInput` from the session metadata, evidence and
+  `store.List()`/`bindings.ForSession`, calls `SelectCapture`, and persists with
+  `ApplyCapture`. The selection function is deterministic and safe to call at
+  turn end or on demand. Nothing in this package starts a capture automatically.
 - Host wiring: `/recipe` commands are registered in the TUI and bind recipes
   through the session binding store. The TUI registers a `recipe` reminder
   provider that returns `SystemForSession`, so a bound recipe is appended as a
-  stable tail block on the next message. `/recipe auto on` opts into capture;
-  after six prompts the host calls `SelectCapture` and `ApplyCapture` from the
-  completed turn. Remaining work: a profile/notes editor and persisting the
-  auto-learn preference across launches.
+  stable tail block on the next message. Auto-learn is **on by default**: once a
+  session reaches 6 user prompts (configurable with `/recipe auto <N>` or
+  `recipe.afterMessages` in settings.json; `/recipe auto off` disables it), the
+  host calls `SelectCapture` and `ApplyCapture` from the completed turn and
+  notifies the user that the recipe was learned. The preference persists in
+  user settings. Subagent/child sessions are skipped, a session captures at most
+  one recipe, and a manually bound recipe suppresses automatic capture.
+  Remaining work: a profile/notes editor and model-assisted profile refinement.
 
 ## Tests
 

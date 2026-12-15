@@ -34,19 +34,7 @@ func (h *Host) handleRecipeCommand(args string) {
 	case "clear":
 		h.clearRecipeBindings()
 	case "auto":
-		switch rest {
-		case "on", "enable":
-			h.recipeAuto = true
-		case "off", "disable":
-			h.recipeAuto = false
-		default:
-			h.recipeAuto = !h.recipeAuto
-		}
-		if h.recipeAuto {
-			h.addNotice(chat.NoticeSuccess, "Recipe auto-learn is on. After six prompts in a session, Omnia Build saves the working style locally.")
-		} else {
-			h.addNotice(chat.NoticeInfo, "Recipe auto-learn is off.")
-		}
+		h.handleRecipeAuto(rest)
 	case "new":
 		h.createRecipeFromSession(rest)
 	case "use":
@@ -87,7 +75,7 @@ func (h *Host) handleRecipeCommand(args string) {
 	case "export":
 		h.exportRecipeCommand(rest)
 	default:
-		h.addNotice(chat.NoticeInfo, "Usage: /recipe [clear | new <name> | use <name> | show <name> | delete <name> | rename <old> <new> | export <name>]")
+		h.addNotice(chat.NoticeInfo, "Usage: /recipe [auto [on|off|<prompts>] | clear | new <name> | use <name> | show <name> | delete <name> | rename <old> <new> | export <name>]")
 	}
 }
 
@@ -127,7 +115,7 @@ func (h *Host) openRecipePanel() {
 		ShowInlineDesc:    true,
 		OpenDetailOnEnter: true,
 		SearchHint:        "Filter recipes...",
-		EmptyMessage:      "No recipes yet. Use /recipe new <name> to save this workspace.",
+		EmptyMessage:      "No recipes yet. Recipes are learned automatically after a few prompts, or use /recipe new <name>.",
 		Hints:             "↑/↓ navigate · Enter details · Ctrl+U use · Ctrl+X export · Ctrl+D delete · Esc close",
 		Shortcuts: map[rune]string{
 			'u': "use",

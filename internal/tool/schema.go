@@ -5,6 +5,7 @@ import "github.com/genai-io/san/internal/core"
 // Tool name constants used in runtime comparisons across the codebase.
 const (
 	ToolRead      = "Read"
+	ToolLSP       = "LSP"
 	ToolWebFetch  = "WebFetch"
 	ToolWebSearch = "WebSearch"
 	ToolEdit      = "Edit"
@@ -53,7 +54,7 @@ type SchemaOptions struct {
 // guards the reverse: a registered tool must not be missing from this order.
 // Bash and PowerShell share a slot; whichever the platform lacks is skipped.
 var builtinToolOrder = []string{
-	ToolRead, ToolWebFetch, ToolWebSearch, ToolEdit, ToolWrite, ToolPatch, ToolBash, ToolPowerShell, ToolAskUserQuestion,
+	ToolRead, ToolLSP, ToolWebFetch, ToolWebSearch, ToolEdit, ToolWrite, ToolPatch, ToolBash, ToolPowerShell, ToolAskUserQuestion,
 	ToolSkill,
 	ToolAgent, ToolAgentStop, ToolSendMessage,
 	ToolCron,

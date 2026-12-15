@@ -124,6 +124,7 @@ type Host struct {
 	cost                      llm.CostTotal
 	activeRecipe              string
 	recipeAuto                bool
+	recipeAfterMessages       int
 	recipeCaptured            map[string]bool
 	streaming                 bool
 	activeAssistant           *chat.AssistantMessage
@@ -326,6 +327,8 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 
 	tasks := task.Default()
 	settings := setting.Default()
+	recipeAuto := settings.RecipeAuto()
+	recipeAfterMessages := settings.RecipeAfterMessages()
 	showBar := false
 	showGitBar := true
 	opMode := setting.ModeNormal
@@ -396,6 +399,8 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		awaitingTaskApprovals: make(map[string]bool),
 		pendingImages:         make(map[int]core.Attachment),
 		personaOverride:       personaOverride,
+		recipeAuto:            recipeAuto,
+		recipeAfterMessages:   recipeAfterMessages,
 		recipeCaptured:        make(map[string]bool),
 	}
 	if bindings, err := recipe.NewDefaultBindingStore(); err == nil {

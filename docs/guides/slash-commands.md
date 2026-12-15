@@ -9,7 +9,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/quota` | Show the current model’s latest subscription quota snapshot (the same reading as the status bar); does not send a model request |
 | `/models` | Select model and manage provider connections |
 | `/providers` | Browse provider connections; OpenCode Go and OpenCode are listed at the top without an import, Enter opens that provider in Models to connect, `import` adds the rest of the OpenCode catalog, `refresh` reloads status |
-| `/recipe` | Browse and apply workspace recipes; `auto`, `new`, `use`, `clear`, `show`, `delete`, `rename`, `export` |
+| `/recipe` | Browse and apply workspace recipes; recipes are auto-learned after 6 prompts by default (`/recipe auto off` disables, `/recipe auto <N>` changes the threshold); `new`, `use`, `clear`, `show`, `delete`, `rename`, `export` remain available |
 | `/persona` | Switch the active persona (alias: `/identity`) |
 | `/clear` | Clear chat history |
 | `/tree` | Browse and switch branches in this session (`/tree label <name>` \| `clear` bookmarks the current head) |

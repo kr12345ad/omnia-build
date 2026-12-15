@@ -153,6 +153,12 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 		// Off unix there is no pty; fall through to the normal execution path.
 	}
 
+	if tool.BashPromptResponderFromContext(ctx) == nil && canUseShellEngine(shell, command) {
+		if engineResult, ok := t.executeShellEngine(ctx, shell, command, description, cwd, timeout, start); ok {
+			return engineResult
+		}
+	}
+
 	// Detach from the controlling terminal so an interactive command grabs no
 	// tty and fails fast instead of hanging the TUI. On timeout/cancel, tear
 	// down the whole process group (not just bash) so a child that grabbed the
@@ -195,125 +201,9 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 	return t.foregroundResult(ctx, description, output, errOutput, err, duration, timeout, trackedFile, cwd, lines, tail, byteCount > int64(len(tail)))
 }
 
-// tail is the output's real end as it interleaved, retained for the finished row.
+// foregroundResult builds the result for the legacy process-per-command path.
 func (t *ShellTool) foregroundResult(ctx context.Context, description, output, errOutput string, err error, duration time.Duration, timeout time.Duration, trackedFile, cwd string, lineCount int, tail string, tailTruncated bool) toolresult.ToolResult {
-	fullOutput := output
-	if errOutput != "" {
-		if fullOutput != "" && !strings.HasSuffix(fullOutput, "\n") {
-			fullOutput += "\n"
-		}
-		fullOutput += errOutput
-	}
-
-	truncated := len(fullOutput) > maxShellOutputBytes
-	fullOutput = truncateShellOutput(fullOutput)
-	// Retain the real interleaved end even when model-facing output is cut.
-	retainedTail := toolresult.LastLines(tail, previewTailLines)
-	details := toolresult.BashDetails{
-		LineCount:     lineCount,
-		Tail:          retainedTail,
-		TailTruncated: len(retainedTail) < len(tail) || tailTruncated,
-	}
-
-	// Build CC-compatible structured response for hooks
-	hookResponse := map[string]any{
-		"stdout":           truncateShellOutput(output),
-		"stderr":           truncateShellOutput(errOutput),
-		"interrupted":      ctx.Err() == context.DeadlineExceeded,
-		"isImage":          false,
-		"noOutputExpected": false,
-	}
-	if newCwd := readTrackedCwd(trackedFile, cwd); newCwd != "" {
-		hookResponse["cwd"] = newCwd
-	}
-
-	if err != nil {
-		// Check if it's a timeout
-		if ctx.Err() == context.DeadlineExceeded {
-			errorMsg := "command timed out after " + timeout.String() +
-				" — if it was waiting for interactive input, re-run with a non-interactive flag (e.g. -y, -m, BatchMode=yes) or supply input inline"
-			details.Error = errorMsg
-			return toolresult.ToolResult{
-				Success:      false,
-				Output:       fullOutput,
-				Error:        errorMsg,
-				Details:      details,
-				HookResponse: hookResponse,
-				Metadata: toolresult.ResultMetadata{
-					Title:     t.Name(),
-					Icon:      t.Icon(),
-					Subtitle:  "Timeout",
-					LineCount: lineCount,
-					Duration:  duration,
-				},
-			}
-		}
-
-		// Command failed
-		errorMsg := err.Error()
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			errorMsg = fmt.Sprintf("exit code %d", exitErr.ExitCode())
-		}
-		details.Error = errorMsg
-
-		return toolresult.ToolResult{
-			Success:      false,
-			Output:       fullOutput,
-			Error:        errorMsg,
-			Details:      details,
-			HookResponse: hookResponse,
-			Metadata: toolresult.ResultMetadata{
-				Title:     t.Name(),
-				Icon:      t.Icon(),
-				Subtitle:  "Failed: " + errorMsg,
-				LineCount: lineCount,
-				Duration:  duration,
-			},
-		}
-	}
-
-	// Build subtitle
-	subtitle := "Done"
-	if description != "" {
-		subtitle = description
-	} else if truncated || lineCount > 1 {
-		subtitle = fmt.Sprintf("%d lines", lineCount)
-		if lineCount == 1 {
-			subtitle = "1 line"
-		}
-		if truncated {
-			subtitle += " (truncated)"
-		}
-	} else if fullOutput != "" {
-		// Show first line preview for single-line output
-		firstLine, _, _ := strings.Cut(fullOutput, "\n")
-		firstLine = strings.TrimSpace(firstLine)
-		chars := 0
-		for i := range firstLine {
-			if chars == 50 {
-				firstLine = firstLine[:i] + "..."
-				break
-			}
-			chars++
-		}
-		if firstLine != "" {
-			subtitle = firstLine
-		}
-	}
-
-	return toolresult.ToolResult{
-		Success:      true,
-		Output:       fullOutput,
-		Details:      details,
-		HookResponse: hookResponse,
-		Metadata: toolresult.ResultMetadata{
-			Title:     t.Name(),
-			Icon:      t.Icon(),
-			Subtitle:  subtitle,
-			LineCount: lineCount,
-			Duration:  duration,
-		},
-	}
+	return t.finishedResult(ctx, description, output, errOutput, err, duration, timeout, lineCount, tail, tailTruncated, readTrackedCwd(trackedFile, cwd))
 }
 
 // Execute implements the Tool interface (for permission-unaware execution)

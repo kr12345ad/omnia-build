@@ -245,6 +245,7 @@ func (p *Pool) Run(ctx context.Context, command string) (Result, error) {
 		if raw, ok := runFastPath(cwd, command, p.cfg.MaxOutputBytes); ok {
 			raw.duration = time.Since(start)
 			res := finalizeResult(p.cfg.MaxOutputBytes, raw)
+			res.Cwd = cwd
 			if releaseLock != nil {
 				releaseLock()
 			}
@@ -254,6 +255,7 @@ func (p *Pool) Run(ctx context.Context, command string) (Result, error) {
 	}
 
 	res, runErr := sess.Run(ctx, command)
+	res.Cwd = sess.Cwd()
 	if releaseLock != nil {
 		releaseLock()
 	}

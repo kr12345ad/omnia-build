@@ -131,6 +131,8 @@ type Result struct {
 	Truncated   bool
 	FastPath    bool
 	Duration    time.Duration
+	// Cwd is the session's tracked working directory after the command ran.
+	Cwd string
 }
 
 func firstConfig(configs []Config) Config {

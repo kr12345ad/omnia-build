@@ -49,6 +49,7 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		AutoPilot:               AutoPilotSettings{Model: "openai/gpt"},
 		Recap:                   RecapSettings{AfterMinutes: 9, Turns: 7},
 		LastOperationMode:       "auto",
+		Recipe:                  RecipeSettings{Auto: &yes, AfterMessages: 8},
 	}
 	v := reflect.ValueOf(*src)
 	for i := range v.NumField() {

@@ -142,7 +142,7 @@ func (t *EditTool) ExecuteApproved(ctx context.Context, params map[string]any, c
 		hookResponse["newString"] = edits[0].newString
 		hookResponse["replaceAll"] = edits[0].replaceAll
 	}
-	return toolresult.ToolResult{
+	result := toolresult.ToolResult{
 		Success: true,
 		Output:  output,
 		Details: toolresult.FileChangeDetails{
@@ -156,6 +156,7 @@ func (t *EditTool) ExecuteApproved(ctx context.Context, params map[string]any, c
 		HookResponse: hookResponse,
 		Metadata:     toolresult.ResultMetadata{Title: t.Name(), Icon: t.Icon(), Subtitle: filePath, Duration: time.Since(start)},
 	}
+	return withAutoLSP(ctx, cwd, []string{filePath}, result)
 }
 
 func parseEditRequest(params map[string]any) (string, []editReplacement, error) {
