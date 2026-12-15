@@ -62,6 +62,7 @@ Agent, persistence, and orchestration:
 | `internal/cron` | `feature` | Cron definitions, storage, service, loop. |
 | `internal/reflect/recap` | `feature` | Return recap instructions and model-response handling; the TUI owns timing and display. |
 | `internal/reflect/skill` | `feature` | Auto Skill review, proposal validation, and agent-owned skill changes. |
+| `internal/recipe` | `feature` | Workspace Recipes: recipe store, deterministic profile builder, auto-capture selection, session binding snapshots, export/import. |
 
 Extension surfaces:
 
