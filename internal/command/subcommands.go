@@ -67,6 +67,7 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "context limit", Description: "Override the context and output limits"},
 	},
 	"providers": {
+		{Name: "providers import", Description: "Register providers from OpenCode config and auth"},
 		{Name: "providers refresh", Description: "Reload provider connections and credential status"},
 	},
 	"recipe": {

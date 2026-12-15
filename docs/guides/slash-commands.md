@@ -8,7 +8,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 |---------|----------|
 | `/quota` | Show the current model’s latest subscription quota snapshot (the same reading as the status bar); does not send a model request |
 | `/models` | Select model and manage provider connections |
-| `/providers` | Browse provider connections and credential status; `refresh` reloads them |
+| `/providers` | Browse provider connections; `import` reads OpenCode config/auth, `refresh` reloads status |
 | `/recipe` | Browse and apply workspace recipes; `auto`, `new`, `use`, `clear`, `show`, `delete`, `rename`, `export` |
 | `/persona` | Switch the active persona (alias: `/identity`) |
 | `/clear` | Clear chat history |

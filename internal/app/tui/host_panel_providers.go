@@ -26,8 +26,25 @@ func (h *Host) handleProvidersCommand(args string) {
 		}
 		h.store.Reload()
 		h.addNotice(chat.NoticeSuccess, "Provider connections reloaded.")
+	case "import":
+		h.addNotice(chat.NoticeInfo, "Reading OpenCode providers…")
+		go func() {
+			result, err := llm.ImportOpenCodeProviders(opencodecompat.ImportOptions{WorkDir: h.cwd})
+			h.engine.Update(func() {
+				if err != nil {
+					h.addNotice(chat.NoticeError, "OpenCode import failed: "+err.Error())
+					h.engine.RequestRender()
+					return
+				}
+				h.addNotice(chat.NoticeSuccess, fmt.Sprintf(
+					"Imported %d provider(s) · %d already known · %d unsupported",
+					len(result.Registered), len(result.Skipped), len(result.Unsupported),
+				))
+				h.openProvidersPanel()
+			})
+		}()
 	default:
-		h.addNotice(chat.NoticeInfo, "Usage: /providers [refresh]")
+		h.addNotice(chat.NoticeInfo, "Usage: /providers [refresh|import]")
 	}
 }
 
