@@ -177,6 +177,16 @@ func (m *model) OnTurnEnd(result core.Result) tea.Cmd {
 		commitCmds = append(commitCmds, cmd)
 	}
 
+	// Ultrawork continues the same task when the model tries to finish before
+	// launching the required 4-8 subagents.
+	if m.shouldNudgeUltrawork(result) {
+		_ = m.appendTurnState()
+		if cmd := m.nudgeUltrawork(); cmd != nil {
+			commitCmds = append(commitCmds, cmd, m.ListenForAgentEvents())
+			return tea.Batch(commitCmds...)
+		}
+	}
+
 	// Normal completion never broadens the cancellation-only receipt contract.
 	_ = agentruntime.EndTurn(agentruntime.TurnCallbacks{
 		RecordState: m.appendTurnState,

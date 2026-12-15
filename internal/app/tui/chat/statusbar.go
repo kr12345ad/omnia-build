@@ -279,6 +279,8 @@ func formatOperationMode(snap StatusSnapshot, th *theme.Theme) (label, hint stri
 		return lbl, hint
 	case setting.ModeBypassPermissions:
 		return "  " + th.Fg(yoloColor(th), "⏵⏵ YOLO"), hint
+	case setting.ModeUltrawork:
+		return "  " + rainbowText(th, "⏵⏵⏵ ultrawork"), hint
 	default:
 		return "", ""
 	}

@@ -30,6 +30,9 @@ const (
 	// stable tail reminder: binding or removing a recipe changes the next user
 	// message without rewriting the cached system prompt.
 	ProviderRecipe = "recipe"
+	// ProviderUltrawork is the mandatory 4-8 subagent orchestration directive
+	// attached to tasks while Ultrawork mode is active.
+	ProviderUltrawork = "ultrawork"
 
 	SourceSessionStart     = "hook-session-start"
 	SourceUserPromptSubmit = "hook-user-prompt-submit"

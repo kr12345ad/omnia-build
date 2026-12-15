@@ -314,3 +314,14 @@ func RenderOperationModeIndicator(mode setting.OperationMode, judgeApprovals, ju
 	label, hint := modeIndicator(mode, judgeApprovals, judgeEscalations, autopilotThinking)
 	return label + hint
 }
+
+func TestRenderOperationModeIndicator_UltraworkTripleRainbowArrows(t *testing.T) {
+	out := RenderOperationModeIndicator(setting.ModeUltrawork, 0, 0, false)
+	plain := stripANSI(out)
+	if !strings.HasPrefix(plain, "  ⏵⏵⏵ ultrawork (shift+tab to cycle)") {
+		t.Fatalf("ultrawork mode indicator = %q", plain)
+	}
+	if strings.Count(out, "\x1b[") < 8 {
+		t.Fatalf("ultrawork mode indicator lacks rainbow styling: %q", out)
+	}
+}

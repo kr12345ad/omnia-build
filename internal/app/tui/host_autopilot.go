@@ -717,6 +717,7 @@ func (h *Host) startGoal(goal string) {
 	if h.sessionPerms != nil {
 		h.sessionPerms.SetMode(h.mode)
 	}
+	h.syncUltraworkState()
 	h.rebuildAutopilotJudge()
 	h.refreshStatus()
 	h.addNotice(chat.NoticeSuccess, oldchat.RenderAutopilotNote("goal set: "+goal, false))

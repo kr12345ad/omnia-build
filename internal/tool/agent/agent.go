@@ -212,6 +212,25 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 		return toolresult.NewErrorResult(t.Name(), "agent executor not configured")
 	}
 
+	// Ultrawork mode caps new subagents at 8 per user task. Continuations
+	// (SendMessage) are follow-ups on existing workers and do not count.
+	ultrawork := tool.UltraworkFromContext(ctx)
+	resume, _ := params["_continuation"].(continuationApproval)
+	reserved := false
+	if resume.TaskID == "" {
+		managed, ok := ultrawork.ReserveLaunch()
+		if !ok {
+			return toolresult.NewErrorResult(t.Name(), fmt.Sprintf("ultrawork mode allows at most %d new subagents per task; use SendMessage to follow up with an existing subagent.", tool.UltraworkMaxSubagents))
+		}
+		reserved = managed
+	}
+	keepLaunch := false
+	defer func() {
+		if reserved && !keepLaunch {
+			ultrawork.ReleaseLaunch()
+		}
+	}()
+
 	resolvedAgentConfig, _ := params["_resolvedAgentConfig"]
 	// New work receives a self-contained brief.
 	req := tool.AgentExecRequest{
@@ -239,6 +258,7 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 		if err != nil {
 			return toolresult.NewErrorResult(t.Name(), fmt.Sprintf("failed to start background agent: %v", err))
 		}
+		keepLaunch = true
 
 		output := fmt.Sprintf("Agent started in background.\nTask ID: %s\nDescription: %s", taskInfo.TaskID, description)
 		duration := time.Since(start)
@@ -272,6 +292,7 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 	if result == nil {
 		return toolresult.NewErrorResult(t.Name(), "agent returned no result")
 	}
+	keepLaunch = true
 	if err != nil {
 		result.Success = false
 		if result.Error == "" {

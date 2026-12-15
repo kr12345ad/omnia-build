@@ -492,7 +492,7 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// on msg.Allowed alone would kick a session out of YOLO mode that
 		// shift+tab can walk straight back into.
 		allowed := m.features.Setting.AllowBypass()
-		if !allowed && m.env.OperationMode == setting.ModeBypassPermissions {
+		if !allowed && (m.env.OperationMode == setting.ModeBypassPermissions || m.env.OperationMode == setting.ModeUltrawork) {
 			// persistOperationMode too, or lastOperationMode stays "bypass" and
 			// the next launch restores YOLO behind the user's back.
 			m.env.OperationMode = setting.ModeNormal

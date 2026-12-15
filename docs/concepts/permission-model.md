@@ -20,7 +20,7 @@ For the Claude-Code-compatible rule syntax see
 
 ## Modes
 
-`setting.OperationMode` (`internal/setting/settings.go`) has six values:
+`setting.OperationMode` (`internal/setting/settings.go`) has seven values:
 
 | Mode | `String()` | Behavior |
 |---|---|---|
@@ -28,13 +28,22 @@ For the Claude-Code-compatible rule syntax see
 | `ModeAutoAccept` | `accept edits` | Edit/Write auto-allow; other gated tools prompt. |
 | `ModeAutoPilot` | `autopilot` | Edits auto-allow; other gated calls go to the judge unless policy requires a human. |
 | `ModeBypassPermissions` | `YOLO` | Allow everything except deny rules and the circuit breaker. |
+| `ModeUltrawork` | `ultrawork` | YOLO permissions plus mandatory 4–8 subagents per user task. |
 | `ModeDontAsk` | `don't ask` | Coerce `ask` → `deny`; never prompt. |
 | `ModeReadOnly` | `read-only` | Safe tools only; everything else denied. |
 
-The first four make up the user-facing cycle: `cycleModes` steps through
-normal / accept-edits / autopilot, and `cycleModesWithBypass` adds YOLO
-mode. `ModeDontAsk` and `ModeReadOnly` are entered programmatically
-(headless runs, the subagent explore mode), not by cycling.
+The first five make up the user-facing cycle: `cycleModes` steps through
+normal / accept-edits / autopilot, and `cycleModesWithBypass` adds YOLO and
+Ultrawork (past YOLO). `ModeDontAsk` and `ModeReadOnly` are entered
+programmatically (headless runs, the subagent explore mode), not by cycling.
+
+Ultrawork shares YOLO's permission bypass and adds a per-task subagent
+contract enforced by the main runtime: non-Agent tools are rejected until at
+least 4 new subagents are launched with the Agent tool, more than 8 new
+subagents per user task are rejected, and a turn that tries to finish early is
+continued with a corrective reminder. SendMessage follow-ups to existing
+subagents do not count as new launches. The TUI shows the mode as three
+rainbow arrows (`⏵⏵⏵ ultrawork`).
 
 The TUI starts in the last-used mode if one was saved, otherwise in
 `permissions.defaultMode` if set, otherwise in YOLO. To start in normal mode,
@@ -42,9 +51,9 @@ switch to it with Shift+Tab (San remembers the choice), or set
 `permissions.defaultMode` to `normal` if no last-used mode has been saved.
 
 `allowBypass` is opt-out and can be toggled from `/settings › permissions`.
-Locking it removes YOLO from the mode cycle and falls back to normal whenever
-the startup mode would be YOLO. It also drops a session already running in
-YOLO back to normal.
+Locking it removes YOLO and Ultrawork from the mode cycle and falls back to
+normal whenever the startup mode would be YOLO or Ultrawork. It also drops a
+session already running in either mode back to normal.
 
 That gate covers the foreground cycle only. `allowBypass` is read in two
 places — `OperationMode.NextWithBypass` and `env.ApplyDefaultPermissionMode`

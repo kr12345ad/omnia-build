@@ -12,15 +12,21 @@ func TestNextWithBypass_Disabled(t *testing.T) {
 			t.Errorf("NextWithBypass(false): from %d, got %d, want %d", cycle[i], got, cycle[i+1])
 		}
 	}
+	if got := ModeUltrawork.NextWithBypass(false); got != ModeNormal {
+		t.Errorf("NextWithBypass(false) from Ultrawork: got %d, want %d", got, ModeNormal)
+	}
 }
 
 func TestNextWithBypass_Enabled(t *testing.T) {
-	cycle := []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot, ModeBypassPermissions, ModeNormal}
+	cycle := []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot, ModeBypassPermissions, ModeUltrawork, ModeNormal}
 	for i := 0; i < len(cycle)-1; i++ {
 		got := cycle[i].NextWithBypass(true)
 		if got != cycle[i+1] {
 			t.Errorf("NextWithBypass(true): from %d, got %d, want %d", cycle[i], got, cycle[i+1])
 		}
+	}
+	if got := ModeBypassPermissions.NextWithBypass(true); got != ModeUltrawork {
+		t.Errorf("YOLO should cycle into Ultrawork, got %d", got)
 	}
 }
 
@@ -49,6 +55,9 @@ func TestNext_BypassReturnsNormal(t *testing.T) {
 	if got != ModeNormal {
 		t.Errorf("Next() from ModeBypassPermissions: got %d, want %d", got, ModeNormal)
 	}
+	if ModeUltrawork.Next() != ModeNormal {
+		t.Errorf("Next() from ModeUltrawork = %v, want Normal", ModeUltrawork.Next())
+	}
 }
 
 func TestOperationModePersistenceNames(t *testing.T) {
@@ -60,6 +69,7 @@ func TestOperationModePersistenceNames(t *testing.T) {
 		{ModeAutoAccept, "auto-accept"},
 		{ModeAutoPilot, "auto-pilot"},
 		{ModeBypassPermissions, "bypass"},
+		{ModeUltrawork, "ultrawork"},
 		{ModeDontAsk, "dont-ask"},
 		{ModeReadOnly, "read-only"},
 	}
@@ -80,6 +90,17 @@ func TestAutoPilot_StringAndFromString(t *testing.T) {
 	for _, s := range []string{"autoPilot", "auto-pilot", "autopilot", "pilot"} {
 		if got := OperationModeFromString(s); got != ModeAutoPilot {
 			t.Errorf("OperationModeFromString(%q) = %d, want %d", s, got, ModeAutoPilot)
+		}
+	}
+}
+
+func TestUltraworkStringAndFromString(t *testing.T) {
+	if got := ModeUltrawork.String(); got != "ultrawork" {
+		t.Errorf("ModeUltrawork.String() = %q, want ultrawork", got)
+	}
+	for _, s := range []string{"ultrawork", "ultra-work", "ultra"} {
+		if got := OperationModeFromString(s); got != ModeUltrawork {
+			t.Errorf("OperationModeFromString(%q) = %v, want Ultrawork", s, got)
 		}
 	}
 }

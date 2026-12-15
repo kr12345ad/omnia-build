@@ -11,6 +11,7 @@ import (
 	"github.com/genai-io/san/internal/infra/log"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/setting"
+	"github.com/genai-io/san/internal/tool"
 )
 
 type env struct {
@@ -73,6 +74,7 @@ type env struct {
 	// a Snapshot) — the user can cycle modes while a turn is running.
 	OperationMode      setting.OperationMode
 	SessionPermissions *setting.SessionPermissions
+	Ultrawork          *tool.UltraworkState // shared 4-8 subagent fan-out gate
 
 	// AutoPilot is the live autopilot config for this session: seeded from
 	// settings at startup, edited via the /autopilot panel, persisted with the
@@ -104,6 +106,7 @@ func newEnv(llmConn *llm.Conn, cwd string, isGit bool) env {
 
 		OperationMode:      setting.ModeNormal,
 		SessionPermissions: setting.NewSessionPermissions(),
+		Ultrawork:          tool.NewUltraworkState(),
 
 		LLMProvider:  llmConn.Provider(),
 		CurrentModel: llmConn.CurrentModel(),
@@ -185,7 +188,7 @@ func (m *env) OperationModeName() string {
 		return "auto"
 	case setting.ModeAutoPilot:
 		return "autoPilot"
-	case setting.ModeBypassPermissions:
+	case setting.ModeBypassPermissions, setting.ModeUltrawork:
 		return "bypassPermissions"
 	default:
 		return "default"
@@ -236,6 +239,9 @@ func (m *env) ApplyModePermissions(cwd string) {
 	// layers on the extra allowances for the edit modes. Bypass needs no extra
 	// allowances — mirroring the mode is enough.
 	m.SessionPermissions.SetMode(m.OperationMode)
+	if m.Ultrawork != nil {
+		m.Ultrawork.SetActive(m.OperationMode == setting.ModeUltrawork)
+	}
 
 	switch m.OperationMode {
 	case setting.ModeAutoAccept, setting.ModeAutoPilot:
@@ -245,7 +251,7 @@ func (m *env) ApplyModePermissions(cwd string) {
 
 func (m *env) ApplyDefaultPermissionMode(mode string, cwd string, allowBypass bool) {
 	opMode := setting.OperationModeFromString(mode)
-	if opMode == setting.ModeBypassPermissions && !allowBypass {
+	if (opMode == setting.ModeBypassPermissions || opMode == setting.ModeUltrawork) && !allowBypass {
 		opMode = setting.ModeNormal
 	}
 	m.OperationMode = opMode
@@ -274,7 +280,7 @@ func resumeOperationMode(recorded string, startup setting.OperationMode) setting
 	switch mode := setting.OperationModeFromString(recorded); mode {
 	case setting.ModeAutoAccept, setting.ModeAutoPilot:
 		return mode
-	case setting.ModeBypassPermissions, setting.ModeDontAsk:
+	case setting.ModeBypassPermissions, setting.ModeUltrawork, setting.ModeDontAsk:
 		return startup
 	default:
 		return setting.ModeNormal

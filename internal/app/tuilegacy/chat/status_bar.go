@@ -375,6 +375,9 @@ func modeIndicator(mode setting.OperationMode, judgeApprovals, judgeEscalations 
 		icon = "⏵⏵"
 		label = " YOLO"
 		clr = widgets.CurrentTheme.Yolo
+	case setting.ModeUltrawork:
+		return "  " + renderUltraworkMode("⏵⏵⏵ ultrawork"),
+			lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Muted).Render(" (shift+tab to cycle)")
 	default:
 		return "", ""
 	}
@@ -395,6 +398,30 @@ func modeIndicator(mode setting.OperationMode, judgeApprovals, judgeEscalations 
 
 	style := lipgloss.NewStyle().Foreground(clr)
 	return "  " + style.Render(icon+label), lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Muted).Render(" (shift+tab to cycle)")
+}
+
+var ultraworkRainbow = []widgets.AdaptiveColor{
+	{Dark: "#FF7A7A", Light: "#DC2626"},
+	{Dark: "#FFB86B", Light: "#EA580C"},
+	{Dark: "#F9E27D", Light: "#B7791F"},
+	{Dark: "#7BE495", Light: "#15803D"},
+	{Dark: "#74B9FF", Light: "#2563EB"},
+	{Dark: "#C39BFF", Light: "#7C3AED"},
+}
+
+// renderUltraworkMode colors each non-space rune with the next rainbow hue.
+func renderUltraworkMode(text string) string {
+	var b strings.Builder
+	next := 0
+	for _, r := range text {
+		if r == ' ' {
+			b.WriteRune(r)
+			continue
+		}
+		b.WriteString(lipgloss.NewStyle().Foreground(ultraworkRainbow[next%len(ultraworkRainbow)]).Render(string(r)))
+		next++
+	}
+	return b.String()
 }
 
 // ModelStatusLabel composes the status line's model segment: the model name

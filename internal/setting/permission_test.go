@@ -850,6 +850,41 @@ func TestBypassPermissionsMode(t *testing.T) {
 	}
 }
 
+func TestUltraworkModeBypassesPermissions(t *testing.T) {
+	settings := &Data{}
+	session := &SessionPermissions{
+		Mode:               ModeUltrawork,
+		AllowedTools:       make(map[string]bool),
+		AllowedPatterns:    make(map[string]bool),
+		WorkingDirectories: []string{"/repo"},
+	}
+	for _, tc := range []struct {
+		name, toolName string
+		args           map[string]any
+	}{
+		{"write outside workspace", "Write", map[string]any{"file_path": "/etc/san-test", "content": "x"}},
+		{"destructive bash", "Bash", map[string]any{"command": "rm -rf /tmp/example"}},
+		{"force push", "Bash", map[string]any{"command": "git push --force origin main"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := settings.HasPermissionToUseTool(tc.toolName, tc.args, session); got.Behavior != perm.Permit || got.Reason != "mode: bypass permissions" {
+				t.Fatalf("decision = %+v, want permit via bypass", got)
+			}
+			if got := ModeDefault(tc.toolName, ModeUltrawork); got.Behavior != perm.Permit {
+				t.Fatalf("ModeDefault = %+v, want permit", got)
+			}
+		})
+	}
+	// Deny rules and the circuit breaker still outrank Ultrawork.
+	deny := &Data{Permissions: PermissionSettings{Deny: []string{"Write(/etc/**)"}}}
+	if got := deny.HasPermissionToUseTool("Write", map[string]any{"file_path": "/etc/san-test"}, session); got.Behavior != perm.Reject {
+		t.Fatalf("deny rule decision = %+v, want reject", got)
+	}
+	if got := settings.HasPermissionToUseTool("Bash", map[string]any{"command": "rm -rf /"}, session); got.Behavior == perm.Permit {
+		t.Fatalf("circuit breaker was bypassed: %+v", got)
+	}
+}
+
 func TestDontAskMode(t *testing.T) {
 	settings := &Data{}
 	session := &SessionPermissions{

@@ -143,7 +143,7 @@ func (s *Data) HasPermissionToUseTool(toolName string, args map[string]any, sess
 	}
 
 	// ── Step 3: BypassPermissions mode ──
-	if session != nil && session.Mode == ModeBypassPermissions {
+	if session != nil && (session.Mode == ModeBypassPermissions || session.Mode == ModeUltrawork) {
 		return decide(perm.Permit, "mode", "mode: bypass permissions")
 	}
 
@@ -210,7 +210,7 @@ func ModeDefault(toolName string, mode OperationMode) PermissionDecision {
 	}
 
 	switch mode {
-	case ModeBypassPermissions:
+	case ModeBypassPermissions, ModeUltrawork:
 		return decide(perm.Permit, "mode", "mode: bypass permissions")
 	case ModeAutoAccept:
 		if perm.IsEditTool(toolName) {

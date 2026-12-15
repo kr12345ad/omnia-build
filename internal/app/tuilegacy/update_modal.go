@@ -26,6 +26,7 @@ func (m *model) cycleOperationMode() {
 // applyOperationMode re-applies the current mode's permission posture and hook
 // mode — the shared tail of any mode change.
 func (m *model) applyOperationMode() {
+	m.ultraworkNudges = 0
 	wasDriving := m.env.SessionPermissions != nil && m.autopilotEngaged()
 	m.env.ApplyModePermissions(m.env.CWD)
 	if m.autopilot != nil && wasDriving != m.autopilotEngaged() {

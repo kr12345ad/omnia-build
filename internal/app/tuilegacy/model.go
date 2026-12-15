@@ -142,6 +142,10 @@ type model struct {
 	modeHintUntil time.Time
 	updateFailed  updateFailedMsg
 
+	// ultraworkNudges counts corrective continuations sent for the current
+	// ultrawork task after a model tried to finish without enough subagents.
+	ultraworkNudges int
+
 	// autopilotRecoveries counts consecutive attempts to revive a run after a
 	// turn died on an error, bounding a retry loop into a sustained outage. Any
 	// turn that reaches OnTurnEnd resets it.

@@ -698,6 +698,7 @@ const (
 	ModeDontAsk                         // convert ask → deny (never prompt)
 	ModeReadOnly                        // safe tools only; everything else denied (subagent explore)
 	ModeAutoPilot                       // auto-approve edits; delegate the rest to the judge
+	ModeUltrawork                       // YOLO permissions plus mandatory 4–8 subagents per task
 )
 
 // allModes lists the modes that the user can cycle through with the mode toggle.
@@ -705,7 +706,7 @@ const (
 // DontAsk and ReadOnly are entered programmatically (headless subagents), not
 // via cycling.
 var cycleModes = []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot}
-var cycleModesWithBypass = []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot, ModeBypassPermissions}
+var cycleModesWithBypass = []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot, ModeBypassPermissions, ModeUltrawork}
 
 func (m OperationMode) String() string {
 	switch m {
@@ -715,6 +716,8 @@ func (m OperationMode) String() string {
 		return "autopilot"
 	case ModeBypassPermissions:
 		return "YOLO"
+	case ModeUltrawork:
+		return "ultrawork"
 	case ModeDontAsk:
 		return "don't ask"
 	case ModeReadOnly:
@@ -732,6 +735,8 @@ func (m OperationMode) PersistenceName() string {
 		return "auto-pilot"
 	case ModeBypassPermissions:
 		return "bypass"
+	case ModeUltrawork:
+		return "ultrawork"
 	case ModeDontAsk:
 		return "dont-ask"
 	case ModeReadOnly:
@@ -752,6 +757,8 @@ func OperationModeFromString(mode string) OperationMode {
 	// what the UI calls it, accepted here so hand-written settings match.
 	case "bypassPermissions", "bypass-permissions", "bypass", "yolo":
 		return ModeBypassPermissions
+	case "ultrawork", "ultra-work", "ultra":
+		return ModeUltrawork
 	case "dontAsk", "dont-ask":
 		return ModeDontAsk
 	case "readOnly", "read-only":

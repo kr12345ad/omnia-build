@@ -992,7 +992,7 @@ func InheritedPermissionMode(mode setting.OperationMode) PermissionMode {
 	switch mode {
 	case setting.ModeAutoAccept, setting.ModeAutoPilot:
 		return PermissionAcceptEdits
-	case setting.ModeBypassPermissions:
+	case setting.ModeBypassPermissions, setting.ModeUltrawork:
 		return PermissionBypass
 	case setting.ModeDontAsk:
 		return PermissionDontAsk

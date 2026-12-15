@@ -35,10 +35,17 @@ func TestMainSchemasDiscoverConfiguredAgentsAndRefreshCatalog(t *testing.T) {
 	}
 	calls := 0
 	child := tool.Set{IsAgent: true, AgentCatalog: func() string { calls++; return r.AgentCatalog() }}
+	sawAgent := false
 	for _, schema := range child.Tools() {
-		if schema.Name == tool.ToolAgent {
-			t.Fatal("worker can recursively spawn agents")
+		if schema.Name == tool.ToolCron {
+			t.Fatal("worker received parent-only Cron")
 		}
+		if schema.Name == tool.ToolAgent {
+			sawAgent = true
+		}
+	}
+	if !sawAgent {
+		t.Fatal("worker lost Agent needed for nested delegation below the depth limit")
 	}
 	if calls != 0 {
 		t.Fatal("worker eagerly rendered a main-only catalog")

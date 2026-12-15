@@ -223,19 +223,20 @@ func (h *Host) openSettingsPanel() {
 		{
 			title: "General",
 			items: []settingItemSpec{
-				boolSetting("allow_bypass", "Allow YOLO", "Allow bypassing permissions via Shift+Tab.",
+				boolSetting("allow_bypass", "Allow YOLO", "Allow bypassing permissions via Shift+Tab (YOLO and Ultrawork).",
 					func() bool { return h.settings == nil || h.settings.AllowBypass() },
 					func() {
 						if h.settings != nil {
 							next := !h.settings.AllowBypass()
 							_ = setting.SaveAllowBypass(next)
 							_ = h.settings.Reload(h.cwd)
-							if !next && h.mode == setting.ModeBypassPermissions {
+							if !next && (h.mode == setting.ModeBypassPermissions || h.mode == setting.ModeUltrawork) {
 								h.mode = setting.ModeNormal
 								if h.sessionPerms != nil {
 									h.sessionPerms.SetMode(h.mode)
 									h.sessionPerms.ResetPosture()
 								}
+								h.syncUltraworkState()
 								_ = setting.UpdateLastOperationMode(h.mode)
 								h.refreshStatus()
 							}

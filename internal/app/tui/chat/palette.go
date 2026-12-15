@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"strings"
+
 	"github.com/genai-io/tui-go/theme"
 )
 
@@ -65,6 +67,45 @@ func yoloColor(th *theme.Theme) theme.Color {
 		return theme.Hex("#6D28D9")
 	}
 	return theme.Hex("#C4B5FD")
+}
+
+// rainbowColors returns the Ultrawork mode gradient: red/orange/yellow/
+// green/blue/violet, tuned for contrast on dark and light backgrounds.
+func rainbowColors(th *theme.Theme) []theme.Color {
+	if th != nil && th.Appearance == theme.AppearanceLight {
+		return []theme.Color{
+			theme.Hex("#DC2626"),
+			theme.Hex("#EA580C"),
+			theme.Hex("#B7791F"),
+			theme.Hex("#15803D"),
+			theme.Hex("#2563EB"),
+			theme.Hex("#7C3AED"),
+		}
+	}
+	return []theme.Color{
+		theme.Hex("#FF7A7A"),
+		theme.Hex("#FFB86B"),
+		theme.Hex("#F9E27D"),
+		theme.Hex("#7BE495"),
+		theme.Hex("#74B9FF"),
+		theme.Hex("#C39BFF"),
+	}
+}
+
+// rainbowText styles each non-space rune with the next rainbow color.
+func rainbowText(th *theme.Theme, text string) string {
+	colors := rainbowColors(th)
+	var b strings.Builder
+	next := 0
+	for _, r := range text {
+		if r == ' ' {
+			b.WriteRune(r)
+			continue
+		}
+		b.WriteString(th.Fg(colors[next%len(colors)], string(r)))
+		next++
+	}
+	return b.String()
 }
 
 // separatorColor returns San's neutral composer horizontal rule color.

@@ -722,9 +722,13 @@ func (h *Host) restoreSessionMetadata() {
 
 	if cfg.Mode != nil {
 		h.mode = setting.OperationModeFromString(*cfg.Mode)
+		if h.settings != nil && !h.settings.AllowBypass() && (h.mode == setting.ModeBypassPermissions || h.mode == setting.ModeUltrawork) {
+			h.mode = setting.ModeNormal
+		}
 		if h.sessionPerms != nil {
 			h.sessionPerms.SetMode(h.mode)
 		}
+		h.syncUltraworkState()
 	}
 	if cfg.GenerationOptions != nil && cfg.GenerationOptions.Effort != "" {
 		h.thinkingEffort = string(cfg.GenerationOptions.Effort)

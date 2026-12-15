@@ -170,6 +170,7 @@ func (m *model) buildAgentParams() (agentruntime.BuildParams, error) {
 		params.PluginRoot = m.features.Agent.PluginRoot
 	}
 	params.ModelID = m.env.GetModelID()
+	params.Ultrawork = m.env.Ultrawork
 	params.MaxTokens = m.sessionMaxOutput()
 	params.ThinkingEffort = m.env.EffectiveThinkingEffort()
 	params.FileCache = m.env.FileCache
@@ -511,6 +512,12 @@ func (m *model) sendPendingMessagesSince(startedAt time.Time) tea.Cmd {
 		if !m.conv.Stream.Active {
 			m.turnOpenedBy = head.ID
 		}
+		if head.FromUser && !head.Synthetic && m.env.OperationMode == setting.ModeUltrawork {
+			if m.env.Ultrawork != nil {
+				m.env.Ultrawork.Reset()
+			}
+			m.ultraworkNudges = 0
+		}
 		if m.pendingPluginRoot != "" {
 			m.features.Agent.SetPluginRoot(m.pendingPluginRoot)
 			m.pendingPluginRoot = ""
@@ -538,7 +545,12 @@ func (m *model) attachPendingReminders(msg core.Message) core.Message {
 	// rollovers reach the next turn without invalidating the system prompt.
 	m.features.Reminder.RequeueProvider(reminder.ProviderEnvironment)
 	// Reminders (the roster among them) precede held member messages.
-	return m.attachWaitingMessages(m.features.Reminder.PrepareInput(msg))
+	msg = m.attachWaitingMessages(m.features.Reminder.PrepareInput(msg))
+	if m.env.Ultrawork != nil && m.env.Ultrawork.Active() && !m.disabledTools()[tool.ToolAgent] {
+		msg.Content = reminder.AppendBlocks(msg.Content,
+			reminder.WrapWithSource(tool.UltraworkDirective(), reminder.ProviderUltrawork))
+	}
+	return msg
 }
 
 // wireReminderProviders registers the harness providers attached once per

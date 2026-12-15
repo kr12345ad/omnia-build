@@ -64,6 +64,9 @@ type BuildParams struct {
 	PluginRoot    func() string // optional session-owned invocation scope
 
 	AutoMemory AutoMemoryConfig
+	// Ultrawork enforces the 4-8 subagent orchestration contract for the main
+	// session while mode Ultrawork is active. Nil or inactive disables it.
+	Ultrawork *tool.UltraworkState
 	// CompactionPolicy is read before inference; nil uses the default policy.
 	CompactionPolicy func() core.CompactionPolicy
 
@@ -244,6 +247,9 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		if p.Tasks != nil {
 			ctx = task.WithRunSet(task.WithSessionID(ctx, p.SessionID), p.Tasks)
 		}
+		if p.Ultrawork != nil {
+			ctx = tool.WithUltrawork(ctx, p.Ultrawork)
+		}
 		if p.Plugins != nil {
 			ctx = plugin.WithRegistry(ctx, p.Plugins)
 			if p.PluginRoot != nil {
@@ -363,6 +369,10 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 	if p.recorder != nil {
 		permissionGate = tool.HookedPermission(p.HookEngine, pg, p.recorder.RecordPermission)
 	}
+	var ultraworkGate core.Gate
+	if p.Ultrawork != nil && !p.DisabledTools[tool.ToolAgent] {
+		ultraworkGate = p.Ultrawork.Gate()
+	}
 	if err := p.recordCatalogues(sys, tools); err != nil {
 		pg.Close()
 		return nil, nil, err
@@ -381,7 +391,12 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		System: sys,
 		Tools:  tools,
 		Gate: func(ctx context.Context, call sdkagent.PreToolContext) (sdkagent.Decision, error) {
-			return permissionGate(core.WithToolCallID(toolContext(ctx), call.Call.ID), call)
+			ctx = core.WithToolCallID(toolContext(ctx), call.Call.ID)
+			decision, err := permissionGate(ctx, call)
+			if err != nil || decision.Block || ultraworkGate == nil {
+				return decision, err
+			}
+			return ultraworkGate(ctx, call)
 		},
 		ResultFilter: p.ResultFilter,
 		OnEvent:      p.OnEvent,

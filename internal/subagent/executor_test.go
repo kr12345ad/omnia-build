@@ -1029,6 +1029,7 @@ func TestInheritedPermissionModeRoundTripsSessionModes(t *testing.T) {
 		setting.ModeAutoAccept:        setting.ModeAutoAccept,
 		setting.ModeAutoPilot:         setting.ModeAutoAccept,
 		setting.ModeBypassPermissions: setting.ModeBypassPermissions,
+		setting.ModeUltrawork:         setting.ModeBypassPermissions,
 		setting.ModeDontAsk:           setting.ModeDontAsk,
 		setting.ModeReadOnly:          setting.ModeReadOnly,
 	}

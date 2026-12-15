@@ -77,6 +77,8 @@ type Host struct {
 	expanded          bool
 	showBar           bool
 	showGitBar        bool
+	ultrawork         *tool.UltraworkState      // shared 4-8 subagent fan-out gate
+	ultraworkNudges   int                       // corrective continuations for the current task
 	modeHintAt        time.Time                 // shows "(shift+tab to cycle)" briefly on start / mode switch
 	pendingQueue      []string                  // follow-up prompts submitted while streaming
 	queuedImages      []map[int]core.Attachment // pasted images captured per pendingQueue entry
@@ -360,6 +362,9 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 			autoPilot = snap.AutoPilot.Clone()
 		}
 	}
+	if settings != nil && !settings.AllowBypass() && (opMode == setting.ModeBypassPermissions || opMode == setting.ModeUltrawork) {
+		opMode = setting.ModeNormal
+	}
 	h := &Host{
 		runOpts:               opts.Run,
 		cwd:                   cwd,
@@ -369,6 +374,7 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		agentPreviewLines:     agentPreview,
 		showBar:               showBar,
 		showGitBar:            showGitBar,
+		ultrawork:             tool.NewUltraworkState(),
 		modeHintAt:            time.Now().Add(5 * time.Second),
 		settings:              settings,
 		sessionPerms:          setting.NewSessionPermissions(),
@@ -422,6 +428,7 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 	if opMode == setting.ModeAutoAccept {
 		h.sessionPerms.GrantEditPosture(cwd)
 	}
+	h.syncUltraworkState()
 
 	// Resolve saved provider/model if available.
 	if llmStore != nil {
@@ -746,19 +753,22 @@ func (h *Host) CycleThinkingDisplay() {
 	h.engine.RequestRender()
 }
 
-// CycleOperationMode cycles Default -> Accept Edits -> Autopilot -> YOLO.
+// CycleOperationMode cycles Default -> Accept Edits -> Autopilot -> YOLO -> ULTRAWORK.
 func (h *Host) CycleOperationMode() {
 	allowBypass := h.settings != nil && h.settings.AllowBypass()
 	h.mode = h.mode.NextWithBypass(allowBypass)
 	h.modeHintAt = time.Now().Add(5 * time.Second)
 	if h.sessionPerms != nil {
-		h.sessionPerms.SetMode(h.mode)
 		if h.mode == setting.ModeAutoAccept {
+			h.sessionPerms.ResetPosture()
+			h.sessionPerms.SetMode(h.mode)
 			h.sessionPerms.GrantEditPosture(h.cwd)
 		} else {
 			h.sessionPerms.ResetPosture()
+			h.sessionPerms.SetMode(h.mode)
 		}
 	}
+	h.syncUltraworkState()
 	_ = setting.UpdateLastOperationMode(h.mode)
 	h.refreshAutopilotSnapshot()
 	h.refreshMissionOffer()

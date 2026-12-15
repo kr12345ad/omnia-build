@@ -132,8 +132,10 @@ func (h *Host) dispatchTurnWithDisplay(text, display string) {
 	if h.reminders != nil {
 		h.reminders.RequeueProvider(reminder.ProviderEnvironment)
 	}
+	h.beginUltraworkTask()
 	msg := h.reminders.PrepareInput(core.UserMessage(content, attachments))
 	msg = h.attachWaitingGroupMessages(msg)
+	msg = h.attachUltraworkDirective(msg)
 	if err := h.runtime.SendInput(runtime.PendingInput{
 		Message:     msg,
 		FromUser:    true,
@@ -178,6 +180,7 @@ func (h *Host) dispatchSyntheticTurn(prompt, display string, completion *session
 		h.reminders.RequeueProvider(reminder.ProviderEnvironment)
 	}
 	msg := h.reminders.PrepareInput(core.UserMessage(prompt, nil))
+	msg = h.attachUltraworkDirective(msg)
 	if err := h.runtime.SendInput(runtime.PendingInput{
 		Message:     msg,
 		FromUser:    true,
@@ -303,6 +306,7 @@ func (h *Host) buildRuntimeParams() runtime.BuildParams {
 	}
 
 	params.SessionID = sessionID
+	params.Ultrawork = h.ultrawork
 	params.Provider = h.provider
 	if h.currentModel != nil {
 		params.ModelID = h.currentModel.ModelID
@@ -711,6 +715,9 @@ func (h *Host) finishStreaming(stopErr error, result core.Result, flowOwned bool
 	}
 	if flowOwned || h.flowMainCapturing() {
 		h.startFlowMainNode()
+		return
+	}
+	if stopErr == nil && h.shouldNudgeUltrawork(result) && h.nudgeUltrawork() {
 		return
 	}
 	// Drain next queued follow-up prompt or scheduled cron job when turn completed cleanly.
