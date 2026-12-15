@@ -21,7 +21,7 @@ func (h *Host) maybeCaptureRecipe() {
 	if !h.recipeAuto || h.session == nil {
 		return
 	}
-	if h.recipes == nil {
+	if h.recipes == nil || h.recipeBindings == nil {
 		if err := h.ensureRecipeStores(); err != nil {
 			return
 		}
