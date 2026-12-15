@@ -16,6 +16,7 @@ and [dependency rules](../operations/dependency-rules.md) for ownership and laye
 | [hook](hook.md) | Lifecycle hooks |
 | [upgrade](upgrade.md) | Verified release checks and binary replacement |
 | [infrastructure](infrastructure.md) | Logging, secrets, files, and process helpers |
+| [shellengine](shellengine.md) | Persistent shell pool, fast paths, output compaction, and locks |
 | [inspector](inspector.md) | Transcript inspection and replay |
 | [llm](llm.md) | Models and providers |
 | [mcp](mcp.md) | External tool servers |
