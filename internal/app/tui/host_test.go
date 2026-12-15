@@ -344,6 +344,7 @@ func TestAllBuiltinSlashCommandsHandledAndBorderedPanels(t *testing.T) {
 		title string
 	}{
 		{"/settings", "Settings"},
+		{"/providers", "Providers"},
 		{"/reflect", "Reflection"},
 		{"/autopilot", "Autopilot"},
 		{"/memory", "Memory"},

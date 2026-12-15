@@ -35,6 +35,7 @@ var HelpGroups = []string{"Session", "Model & context", "Agents & automation", "
 func builtinCommands() []Info {
 	return []Info{
 		{Name: "models", Description: "Select model and manage provider connections", Group: "Model & context"},
+		{Name: "providers", Description: "Browse provider connections and credential status", Group: "Model & context"},
 		{Name: "clear", Description: "Clear chat history", Group: "Session"},
 		{Name: "tree", Description: "Browse and switch branches in this session (/tree label <name>)", Group: "Session"},
 		{Name: "fork", Description: "Fork current conversation into a new session", Group: "Session"},

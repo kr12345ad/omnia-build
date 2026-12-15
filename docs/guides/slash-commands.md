@@ -8,6 +8,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 |---------|----------|
 | `/quota` | Show the current model’s latest subscription quota snapshot (the same reading as the status bar); does not send a model request |
 | `/models` | Select model and manage provider connections |
+| `/providers` | Browse provider connections and credential status; `refresh` reloads them |
 | `/persona` | Switch the active persona (alias: `/identity`) |
 | `/clear` | Clear chat history |
 | `/tree` | Browse and switch branches in this session (`/tree label <name>` \| `clear` bookmarks the current head) |

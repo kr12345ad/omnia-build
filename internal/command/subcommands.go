@@ -65,6 +65,9 @@ var builtinSubcommands = map[string][]Info{
 	"context": {
 		{Name: "context limit", Description: "Override the context and output limits"},
 	},
+	"providers": {
+		{Name: "providers refresh", Description: "Reload provider connections and credential status"},
+	},
 	"context limit": {
 		{Name: "context limit reset", Description: "Clear the context limit override"},
 	},

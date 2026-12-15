@@ -34,3 +34,25 @@ func TestStatusBarSubscriptionUsagePriority(t *testing.T) {
 		t.Fatalf("narrow status bar should drop subscription usage as a whole: %q", narrow)
 	}
 }
+
+func TestStatusBarActiveRecipeIsLowestPriority(t *testing.T) {
+	sb := NewStatusBar()
+	sb.Update(StatusSnapshot{
+		ModelName:    "deepseek-v4-flash",
+		ActiveRecipe: "Review",
+	})
+	ctx := tui.RenderContext{Theme: DarkTheme()}
+
+	wide := ansi.Strip(strings.Join(sb.Render(ctx, 120).Rows, "\n"))
+	if !strings.Contains(wide, "recipe: Review") {
+		t.Fatalf("wide status bar missing active recipe: %q", wide)
+	}
+
+	narrow := ansi.Strip(strings.Join(sb.Render(ctx, 25).Rows, "\n"))
+	if strings.Contains(narrow, "recipe:") {
+		t.Fatalf("narrow status bar should drop the active recipe first: %q", narrow)
+	}
+	if !strings.Contains(narrow, "deepseek-v4-flash") {
+		t.Fatalf("narrow status bar dropped model name: %q", narrow)
+	}
+}
