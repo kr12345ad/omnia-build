@@ -97,6 +97,10 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 
   `Slash input -> registry lookup -> handler or expanded prompt`
 
+- [Import from other agents](packages/importcompat.md) — Converts setup from OpenCode, Codex CLI, and Claude Code into San-native `AGENTS.md`, rules, skills, agents, commands, settings, hooks, and MCP servers. `omnia import` and `/import` preview with `--dry-run`, preserve existing files, and merge permissions, env, hooks, and MCP entries additively.
+
+  `Claude/Codex/OpenCode files -> plan + warnings -> San-native .san/ files`
+
 ## Models, behavior, and permissions
 
 - [Models and providers](packages/llm.md) — Separates model choice and credentials from the agent loop. `/models` manages provider connections and model selection. At inference time, a shared client invokes the resolved provider and streams its response back to the runtime.

@@ -18,7 +18,12 @@ tools as `core.ToolSchema` to the agent loop, and dispatches calls
 through `ServerSet.CallTool`.
 
 Config lives at `<project>/.san/mcp.json` (San) or
-`<project>/.claude/mcp_servers.json` (Claude-compat).
+`<project>/.claude/mcp_servers.json` (Claude-compat). String fields
+(`command`, `args`, `env`, `url`, `headers`) expand `${VAR}`,
+`${VAR:-default}`, and `${VAR-default}` when a server is loaded, resolving from
+the process environment first and `~/.san/secrets.json` second; `\${VAR}` is a
+literal. Placeholders stay unexpanded on disk, so imported portable configs keep
+working.
 
 When launched at a worktree root, native project configuration comes from that
 worktree's `.san/mcp.json`, not the main checkout's copy. Git-tracked configuration

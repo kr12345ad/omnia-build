@@ -12,6 +12,8 @@ func TestMatchingCompletesSubcommandsByLevel(t *testing.T) {
 		"/flow sh":             {"flow show"},
 		"/plugin marketplace ": {"plugin marketplace list", "plugin marketplace add", "plugin marketplace remove", "plugin marketplace sync"},
 		"/memory edit g":       {"memory edit global"},
+		"/import ":             {"import opencode", "import codex", "import claude", "import all"},
+		"/import cl":           {"import claude"},
 		"/flow show ":          nil,
 	} {
 		var got []string

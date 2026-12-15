@@ -55,7 +55,11 @@ it. Project instructions load from `~/.san/AGENTS.md`, repository-to-working-dir
 | `projects/` | Session transcripts and indexes | User |
 | `mcp.json` | Shared MCP server definitions | Project |
 | `mcp.local.json` | Personal MCP definitions, git-ignored | Project |
+| `AGENTS.md` / `rules/` | Instruction files and rules | User / project |
 | `plugins-local/` | Local plugins, git-ignored | Project |
+
+Existing setup can be migrated with `omnia import [opencode|codex|claude|all]`
+(or `/import` in the TUI); see the [import guide](slash-commands.md#importing-setup-from-other-agents). Imported MCP `${VAR}` references resolve from the environment or `~/.san/secrets.json` at load time.
 
 ## Reflection settings
 

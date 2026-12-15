@@ -173,6 +173,17 @@ func (m *model) ReloadAfterPluginChange() error {
 	return nil
 }
 
+// ReloadAfterImport refreshes the same project state as a plugin change and
+// clears cached instructions so imported AGENTS.md and rules apply at once.
+func (m *model) ReloadAfterImport() error {
+	if err := m.ReloadAfterPluginChange(); err != nil {
+		return err
+	}
+	m.env.ClearCachedInstructions()
+	m.refreshMemoryContext(m.env.CWD, "import")
+	return nil
+}
+
 func (m *model) applyContinueOption() error {
 	if err := m.ensureSessionStore(); err != nil {
 		return err

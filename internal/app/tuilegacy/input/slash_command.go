@@ -89,23 +89,26 @@ type SlashCommandEnv struct {
 	HandleSkillInvocation   func() tea.Cmd
 	StartExternalEditor     func(path string) tea.Cmd
 	ReloadAfterPluginChange func() error
-	AppendSessionState      func() error
-	ReconfigureAgentTool    func()
-	StopAgentRuntime        func() error
-	ResetAgentRuntime       func() error
-	ClearSession            func() error
-	ClearScrollback         func(tea.Cmd) tea.Cmd
-	FireSessionEnd          func(reason string)
-	BuildCompactRequest     func(focus, trigger string) runtime.CompactRequest
-	BeginCompact            func()
-	SpinnerTickCmd          func() tea.Cmd
-	OpenHistory             func() tea.Cmd
-	OpenTree                func(args string) (string, tea.Cmd, error)
-	OpenTasks               func() tea.Cmd
-	ResetCronQueue          func()
-	ForkSession             func() (originalSessionID string, err error)
-	SetActivePersona        func(name string) error
-	RenameSession           func(name, role string) (string, error)
+	// ReloadAfterImport refreshes settings, extension catalogs, hooks and
+	// instruction caches after /import writes native files. Nil skips the hook.
+	ReloadAfterImport    func() error
+	AppendSessionState   func() error
+	ReconfigureAgentTool func()
+	StopAgentRuntime     func() error
+	ResetAgentRuntime    func() error
+	ClearSession         func() error
+	ClearScrollback      func(tea.Cmd) tea.Cmd
+	FireSessionEnd       func(reason string)
+	BuildCompactRequest  func(focus, trigger string) runtime.CompactRequest
+	BeginCompact         func()
+	SpinnerTickCmd       func() tea.Cmd
+	OpenHistory          func() tea.Cmd
+	OpenTree             func(args string) (string, tea.Cmd, error)
+	OpenTasks            func() tea.Cmd
+	ResetCronQueue       func()
+	ForkSession          func() (originalSessionID string, err error)
+	SetActivePersona     func(name string) error
+	RenameSession        func(name, role string) (string, error)
 	// GroupCommand runs /group: joining a group touches the session's
 	// identity, reminders and lifecycle, all of which live on the model.
 	GroupCommand func(args string) (string, tea.Cmd)
@@ -157,6 +160,7 @@ func builtinCommandHandlers() map[string]slashCommandHandler {
 		"mcp":            (*SlashCommandController).handleMCPCommand,
 		"plugin":         (*SlashCommandController).handlePluginCommand,
 		"reload-plugins": (*SlashCommandController).handleReloadPluginsCommand,
+		"import":         (*SlashCommandController).handleImportCommand,
 		"think":          (*SlashCommandController).handleThinkCommand,
 		"loop":           (*SlashCommandController).handleLoopCommand,
 		"flow":           (*SlashCommandController).handleFlowCommand,

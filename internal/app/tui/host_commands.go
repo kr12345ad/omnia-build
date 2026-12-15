@@ -283,6 +283,10 @@ func (h *Host) handleSlashCommand(text string) bool {
 		h.reloadPlugins()
 		return true
 
+	case "import":
+		h.handleImportCommand(args)
+		return true
+
 	case "search":
 		h.openSearchPanel()
 		return true
@@ -588,6 +592,7 @@ func (h *Host) openCommandPalette() {
 		{ID: "/tools", Name: "Tools", Meta: "/tools", Description: "Enable or disable built-in and MCP tools"},
 		{ID: "/persona", Name: "Persona", Meta: "/persona", Description: "Switch the active persona"},
 		{ID: "/mcp", Name: "MCP Servers", Meta: "/mcp", Description: "Connect, refresh, or disconnect MCP servers"},
+		{ID: "/import", Name: "Import Setup", Meta: "/import", Description: "Import instructions, skills, commands, agents, hooks, MCP, and permissions from OpenCode, Codex, or Claude Code"},
 		{ID: "/plugin", Name: "Plugins", Meta: "/plugin", Description: "Enable or disable installed plugins"},
 		{ID: "/tasks", Name: "Background Tasks", Meta: "/tasks", Description: "Inspect output or stop running tasks"},
 		{ID: "/loop list", Name: "Scheduled Loops", Meta: "/loop", Description: "View or cancel recurring and one-shot loop jobs"},

@@ -33,6 +33,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/mcp` | Manage MCP servers |
 | `/plugin` | Manage plugins |
 | `/reload-plugins` | Reload plugins and refresh plugin-backed components |
+| `/import` | Import setup from OpenCode, Codex CLI, or Claude Code (`/import [opencode\|codex\|claude\|all] [--scope user\|project\|both] [--force] [--dry-run]`) |
 | `/trust` | Trust the current folder so its own hooks, MCP servers, plugins and allow rules apply without restarting |
 | `/think` | Cycle the active model's advertised reasoning efforts; `/think <effort>` selects one directly |
 | `/loop` | Schedule recurring or one-shot prompts and manage loop jobs |
@@ -69,6 +70,32 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
   effort; it does not enable Codex Ultra's multi-agent mode.
 - `/context` prints a stacked bar and a per-category breakdown into the transcript. The status bar's `X/Y` context figure says how full the window is; `/context` says what filled it. The total is the provider's measured size of the last call — its prompt plus its reply, which the next call sends back. The split across categories is estimated and scaled to that total.
 - `/loop` has a dedicated reference page: see [Loop Scheduling Command](./loop.md).
+
+## Importing setup from other agents
+
+`/import` converts setup from Claude Code, Codex CLI, or OpenCode into San-native
+files under `~/.san/` and `<project>/.san/`. Bare `/import` opens a source picker
+with live file counts; `/import <source>` imports immediately, and `--dry-run`
+previews the write list without touching disk. `--scope user|project|both`
+selects where to look (default `both`).
+
+The same migration is available from the shell:
+
+```bash
+omnia import                       # all detected sources
+omnia import claude --scope project --dry-run
+omnia import codex --force         # replace differing files/MCP entries
+omnia import opencode --json
+```
+
+Imported assets cover `AGENTS.md`, rules, skills (with support files), agents,
+commands, settings (permissions, env, model, hooks), and MCP servers. Existing
+instructions, skills, agents, commands, and settings are preserved; conflicts
+are skipped with warnings unless `--force` is set, and settings/MCP entries merge
+additively. Project-scoped imports need `/trust` before project hooks, MCP
+servers, and allow rules become active. See the
+[importcompat package page](../packages/importcompat.md) for the conversion
+matrix and merge rules.
 
 See [Testing slash commands](../operations/command-testing.md#slash-commands) for package tests and interactive checks.
 

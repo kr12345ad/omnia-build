@@ -106,6 +106,12 @@ func (l *ConfigLoader) loadFile(path string) (map[string]ServerConfig, error) {
 		return nil, err
 	}
 
+	// Expand ${VAR} references only when a server is actually loaded, never on
+	// save, so the file stays portable and imported configs keep working.
+	for name, server := range config.MCPServers {
+		config.MCPServers[name] = ExpandServerConfig(server)
+	}
+
 	return config.MCPServers, nil
 }
 

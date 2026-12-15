@@ -21,6 +21,7 @@ and [dependency rules](../operations/dependency-rules.md) for ownership and laye
 | [llm](llm.md) | Models and providers |
 | [mcp](mcp.md) | External tool servers |
 | [opencodecompat](opencodecompat.md) | Read-only OpenCode provider compatibility |
+| [importcompat](importcompat.md) | Import setup from OpenCode, Codex CLI, and Claude Code |
 | [patch](patch.md) | Line-anchored atomic patches (`Patch` tool) |
 | [verify](verify.md) | Go-first post-patch build/test verification |
 | [plugin](plugin.md) | Extension installation and loading |

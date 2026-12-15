@@ -951,9 +951,20 @@ func (h *Host) openPluginPanel() {
 }
 
 func (h *Host) reloadPlugins() {
-	if err := plugin.Initialize(context.Background(), plugin.Options{CWD: h.cwd}); err != nil {
+	if err := h.reloadExtensionCatalogs(); err != nil {
 		h.addNotice(chat.NoticeError, fmt.Sprintf("Reload plugins failed: %v", err))
 		return
+	}
+	h.addNotice(chat.NoticeSuccess, fmt.Sprintf("Reloaded %d plugin(s).", h.plugins.Count()))
+}
+
+// reloadExtensionCatalogs re-discovers plugins and rebuilds the project
+// registries they contribute to (skills, commands, subagents, MCP, hooks,
+// personas, reminders, and the agent tool). Hosts call it after /reload-plugins
+// and after /import, which writes native files these registries read.
+func (h *Host) reloadExtensionCatalogs() error {
+	if err := plugin.Initialize(context.Background(), plugin.Options{CWD: h.cwd}); err != nil {
+		return err
 	}
 	source := ext.Plugin{Registry: plugin.Default()}
 	skill.Initialize(skill.Options{CWD: h.cwd, PluginSkillPaths: source.SkillPaths})
@@ -978,7 +989,7 @@ func (h *Host) reloadPlugins() {
 	}
 	h.agentReloadPending = true
 	h.reconfigureAgentTool()
-	h.addNotice(chat.NoticeSuccess, fmt.Sprintf("Reloaded %d plugin(s).", h.plugins.Count()))
+	return nil
 }
 
 func (h *Host) openSearchPanel() {

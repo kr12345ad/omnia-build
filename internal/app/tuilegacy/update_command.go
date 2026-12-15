@@ -55,6 +55,7 @@ func (m *model) slashCommandEnv() input.SlashCommandEnv {
 		HandleSkillInvocation:   m.HandleSkillInvocation,
 		StartExternalEditor:     m.StartExternalEditor,
 		ReloadAfterPluginChange: m.ReloadAfterPluginChange,
+		ReloadAfterImport:       m.ReloadAfterImport,
 		AppendSessionState:      m.appendSessionState,
 		ReconfigureAgentTool:    m.ReconfigureAgentTool,
 		StopAgentRuntime:        m.StopAgentRuntime,
