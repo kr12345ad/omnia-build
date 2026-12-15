@@ -70,6 +70,7 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "providers refresh", Description: "Reload provider connections and credential status"},
 	},
 	"recipe": {
+		{Name: "recipe auto", Description: "Toggle opt-in recipe auto-learn"},
 		{Name: "recipe new", Description: "Save the current workspace as a recipe"},
 		{Name: "recipe use", Description: "Apply a recipe to this session"},
 		{Name: "recipe clear", Description: "Remove recipes from this session"},

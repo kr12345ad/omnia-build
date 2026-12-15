@@ -702,6 +702,9 @@ func (h *Host) finishStreaming(stopErr error, result core.Result, flowOwned bool
 	h.refreshTracker()
 	h.syncGroupState()
 	h.refreshStatus()
+	if stopErr == nil {
+		h.maybeCaptureRecipe()
+	}
 	h.refreshSubscriptionUsageAfterTurn()
 	if h.showGitBar {
 		h.pollGitBarAsync()

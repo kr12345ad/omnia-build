@@ -320,8 +320,10 @@ there is no package singleton.
 - Host wiring: `/recipe` commands are registered in the TUI and bind recipes
   through the session binding store. The TUI registers a `recipe` reminder
   provider that returns `SystemForSession`, so a bound recipe is appended as a
-  stable tail block on the next message. Remaining work: a profile/notes editor
-  and the opt-in auto-learn setting/trigger.
+  stable tail block on the next message. `/recipe auto on` opts into capture;
+  after six prompts the host calls `SelectCapture` and `ApplyCapture` from the
+  completed turn. Remaining work: a profile/notes editor and persisting the
+  auto-learn preference across launches.
 
 ## Tests
 

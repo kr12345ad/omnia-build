@@ -68,6 +68,21 @@ func TestRecipeStoreIsLazyUntilCommand(t *testing.T) {
 	}
 }
 
+func TestRecipeAutoToggle(t *testing.T) {
+	h, _ := newRecipeTestHost(t, 90, 28)
+	if h.recipeAuto {
+		t.Fatal("recipe auto-learn should default off")
+	}
+	h.Submit("/recipe auto on")
+	if !h.recipeAuto {
+		t.Fatal("recipe auto-learn did not turn on")
+	}
+	h.Submit("/recipe auto off")
+	if h.recipeAuto {
+		t.Fatal("recipe auto-learn did not turn off")
+	}
+}
+
 func TestRecipeBindingLimit(t *testing.T) {
 	h, _ := newRecipeTestHost(t, 90, 28)
 	for _, name := range []string{"One", "Two", "Three"} {

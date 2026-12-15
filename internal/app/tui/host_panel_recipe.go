@@ -33,6 +33,20 @@ func (h *Host) handleRecipeCommand(args string) {
 	switch sub {
 	case "clear":
 		h.clearRecipeBindings()
+	case "auto":
+		switch rest {
+		case "on", "enable":
+			h.recipeAuto = true
+		case "off", "disable":
+			h.recipeAuto = false
+		default:
+			h.recipeAuto = !h.recipeAuto
+		}
+		if h.recipeAuto {
+			h.addNotice(chat.NoticeSuccess, "Recipe auto-learn is on. After six prompts in a session, Omnia Build saves the working style locally.")
+		} else {
+			h.addNotice(chat.NoticeInfo, "Recipe auto-learn is off.")
+		}
 	case "new":
 		h.createRecipeFromSession(rest)
 	case "use":

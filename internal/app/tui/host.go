@@ -123,6 +123,8 @@ type Host struct {
 	cacheUsage                contextpack.Usage
 	cost                      llm.CostTotal
 	activeRecipe              string
+	recipeAuto                bool
+	recipeCaptured            map[string]bool
 	streaming                 bool
 	activeAssistant           *chat.AssistantMessage
 	lastFailedAssistant       *chat.AssistantMessage
@@ -394,6 +396,7 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		awaitingTaskApprovals: make(map[string]bool),
 		pendingImages:         make(map[int]core.Attachment),
 		personaOverride:       personaOverride,
+		recipeCaptured:        make(map[string]bool),
 	}
 	if bindings, err := recipe.NewDefaultBindingStore(); err == nil {
 		h.recipeBindings = bindings
