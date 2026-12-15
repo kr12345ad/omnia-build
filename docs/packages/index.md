@@ -11,6 +11,7 @@ and [dependency rules](../operations/dependency-rules.md) for ownership and laye
 | [cmd](cmd.md) | CLI entrypoint and wiring |
 | [command](command.md) | Slash commands |
 | [core](core.md) | Shared agent contracts |
+| [contextpack](contextpack.md) | Prefix-cache-aware context layout and cache telemetry |
 | [cron](cron.md) | Scheduled and recurring tasks |
 | [hook](hook.md) | Lifecycle hooks |
 | [upgrade](upgrade.md) | Verified release checks and binary replacement |
