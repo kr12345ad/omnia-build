@@ -121,6 +121,12 @@ proxy that restricts outbound requests to public destinations.
   targets are retained; new files honor the umask. Replacement changes the
   inode, so hard-link aliases retain their old contents; devices, pipes and
   other non-regular targets are rejected.
+- `Patch` (in `fs/patch.go`, backed by [`patch`](patch.md) and
+  [`verify`](verify.md)) applies line-anchored hunks across files atomically and
+  can run verification in the same call. `Read` accepts `anchors: true` to
+  prefix lines with `<line>:<hash>|`; without it, Read output is unchanged.
+  Patch results keep compact output plus a fixed-shape `toolresult.PatchDetails`
+  summary for the TUI and session records.
 - Foreground shell capture is bounded while the full stream is drained and
   counted. Model output and hook stdout/stderr each retain at most 30,000 bytes
   plus a truncation notice. Interactive capture and unfinished prompt text are

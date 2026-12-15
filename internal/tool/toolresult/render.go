@@ -126,6 +126,11 @@ func (r ToolResult) FormatForLLM() string {
 		if len(r.Lines) > 0 {
 			sb.Grow(len(r.Lines) * 40)
 			for _, line := range r.Lines {
+				if line.Type == LineAnchored {
+					sb.WriteString(line.Text)
+					sb.WriteByte('\n')
+					continue
+				}
 				fmt.Fprintf(&sb, LineNumberFormat, line.LineNo, line.Text)
 			}
 			// A trailing note (e.g. "output truncated at line N") must reach

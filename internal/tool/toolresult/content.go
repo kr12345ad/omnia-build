@@ -8,6 +8,7 @@ const (
 	LineMatch                     // Matched line (highlight)
 	LineHeader                    // File header
 	LineTruncated                 // Truncated indicator
+	LineAnchored                  // Read line already prefixed with <line>:<hash>|
 )
 
 // ContentLine represents a formatted content line

@@ -80,6 +80,8 @@ Configuration and supporting capabilities:
 | `internal/setting/trust` | `feature` | Collects cross-feature trust findings for entrypoints; asks settings to trust clean workspaces for the session. |
 | `internal/persona` | `feature` | Persona registry (system-prompt parts, skills, settings overlay), template, paths. |
 | `internal/search` | `feature` | Search provider implementations and factory. |
+| `internal/patch` | `feature` | Line-anchored, filesystem-agnostic patch engine: anchor hashes, overlap checks, multi-file staging/rollback, CRLF/final-newline preservation. |
+| `internal/verify` | `feature` | Go-first post-patch verification: gofmt, affected-package mapping, targeted build/test, bounded diagnostics with source context. |
 | `internal/autopilot/judge` | `feature` | Shared [Autopilot policy and context](../guides/autopilot.md#how-decisions-work); tool-free review of permissions, shell prompts and agent questions. |
 | `internal/image` | `feature` | Image handling + `core.Image` adapter; provisional — see note in `../operations/dependency-rules.md`. |
 | `internal/upgrade` | `feature` | Replaces the running binary with a newer GitHub release by download-beside-and-rename; shared by `san update` and the TUI's background check. |
