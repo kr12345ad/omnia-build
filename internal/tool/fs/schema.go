@@ -19,6 +19,7 @@ func (t *ReadTool) Schema() core.ToolSchema {
 - Prefer relative paths for files inside the session working directory; absolute for targets outside it
 - Reads up to %d lines from the start by default and caps every read at %dKB; when you already know which part of a large file you need, read just that part with offset/limit
 - Read output has a line-number and tab prefix; strip it for Edit and preserve the rest exactly. Pass anchors=true to prefix each line with <line>:<hash>| for Patch
+- For Go files, mode=auto/skeleton/symbol/range returns a compact AST slice; skeleton omits bodies, symbol names a declaration, and range uses start_line/end_line. Default/full keeps the numbered read. anchors=true forces full mode
 - Lines over %d characters end with “%s” and cannot be copied into an Edit
 - Do not re-read a file to verify your own Edit/Write — a failed change errors, and successful results keep your view current
 - Supports image files (png, jpg, jpeg, gif, webp); images are returned directly as visual attachments`, maxReadLines, maxReadBytes/1024, maxLineLen, lineTruncationMarker),
@@ -39,7 +40,24 @@ func (t *ReadTool) Schema() core.ToolSchema {
 				},
 				"anchors": map[string]any{
 					"type":        "boolean",
-					"description": "When true, prefix each line with <line>:<2-char base36 hash>| for use in Patch hunks[].at. Default false leaves output unchanged.",
+					"description": "When true, prefix each line with <line>:<2-char base36 hash>| for use in Patch hunks[].at. Default false leaves output unchanged. Forces full mode.",
+				},
+				"mode": map[string]any{
+					"type":        "string",
+					"enum":        []string{"auto", "skeleton", "symbol", "range", "full"},
+					"description": "Go-only structural read. auto picks symbol/range/skeleton/full; skeleton returns signatures without bodies; symbol returns one declaration and direct local references; range reads start_line..end_line. Omit for the ordinary numbered read.",
+				},
+				"symbol": map[string]any{
+					"type":        "string",
+					"description": "Declaration name for mode=symbol, e.g. Serve or (*Server).Serve.",
+				},
+				"start_line": map[string]any{
+					"type":        "integer",
+					"description": "1-based first line for mode=range.",
+				},
+				"end_line": map[string]any{
+					"type":        "integer",
+					"description": "1-based last line for mode=range; defaults to end of file.",
 				},
 			},
 			"required": []string{"file_path"},

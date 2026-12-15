@@ -125,6 +125,9 @@ proxy that restricts outbound requests to public destinations.
   [`verify`](verify.md)) applies line-anchored hunks across files atomically and
   can run verification in the same call. `Read` accepts `anchors: true` to
   prefix lines with `<line>:<hash>|`; without it, Read output is unchanged.
+  Go files also accept `mode=auto|skeleton|symbol|range` (`symbol` names a
+  declaration; `range` uses `start_line`/`end_line`) for a compact AST view.
+  `anchors: true` forces the ordinary full read.
   Patch results keep compact output plus a fixed-shape `toolresult.PatchDetails`
   summary for the TUI and session records.
 - Foreground shell capture is bounded while the full stream is drained and

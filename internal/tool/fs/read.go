@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/genai-io/san/internal/codeintel"
 	"github.com/genai-io/san/internal/image"
 	"github.com/genai-io/san/internal/patch"
 	"github.com/genai-io/san/internal/tool"
@@ -59,6 +60,10 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 	offset := tool.GetInt(params, "offset", 0)
 	limit := tool.GetInt(params, "limit", maxReadLines)
 	withAnchors := tool.GetBool(params, "anchors")
+	mode := strings.TrimSpace(tool.GetString(params, "mode"))
+	symbol := tool.GetString(params, "symbol")
+	rangeStart := tool.GetInt(params, "start_line", 0)
+	rangeEnd := tool.GetInt(params, "end_line", 0)
 
 	// Get file info
 	info, err := os.Stat(filePath)
@@ -79,6 +84,22 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 
 	if isImagePath(filePath) {
 		return t.readImage(ctx, filePath, info, start)
+	}
+
+	// Go structural modes are opt-in. The default empty mode keeps the
+	// existing numbered-read behavior byte-identical; anchors also force the
+	// full read because Patch needs real line text, not a skeleton.
+	if mode != "" && mode != string(codeintel.ModeFull) && !withAnchors {
+		sel, err := codeintel.Select(filePath, codeintel.ReadMode(mode), symbol, rangeStart, rangeEnd)
+		if err == nil && !sel.Unsupported {
+			recordFileRead(filePath, info, ctx)
+			return t.codeIntelResult(filePath, info, sel, start)
+		}
+		if err != nil && mode != string(codeintel.ModeAuto) {
+			return toolresult.NewErrorResult(t.Name(), err.Error())
+		}
+		// A non-Go file or an auto read that cannot be parsed falls back to
+		// the ordinary full read. The note below keeps the fallback visible.
 	}
 
 	// Open file
@@ -233,6 +254,42 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 	}
 
 	return result
+}
+
+func (t *ReadTool) codeIntelResult(filePath string, info os.FileInfo, sel codeintel.Selection, start time.Time) toolresult.ToolResult {
+	header := fmt.Sprintf("%s (%s, lines %d-%d, ~%d tokens)", filePath, sel.Mode, sel.StartLine, sel.EndLine, sel.Tokens)
+	output := header + "\n" + sel.Text
+	if sel.Note != "" {
+		output += "\n\n// " + sel.Note
+	}
+	lineCount := 0
+	if sel.EndLine >= sel.StartLine {
+		lineCount = sel.EndLine - sel.StartLine + 1
+	}
+	return toolresult.ToolResult{
+		Success: true,
+		Output:  output,
+		HookResponse: map[string]any{
+			"type": "text",
+			"file": map[string]any{
+				"filePath":   filePath,
+				"content":    sel.Text,
+				"numLines":   lineCount,
+				"startLine":  sel.StartLine,
+				"totalLines": sel.EndLine,
+				"mode":       string(sel.Mode),
+			},
+		},
+		Metadata: toolresult.ResultMetadata{
+			Title:     t.Name(),
+			Icon:      t.Icon(),
+			Subtitle:  filePath + " (" + string(sel.Mode) + ")",
+			Size:      info.Size(),
+			LineCount: lineCount,
+			Duration:  time.Since(start),
+			Truncated: sel.Truncated,
+		},
+	}
 }
 
 // readCappedLine reads one line without its line ending, keeping at most

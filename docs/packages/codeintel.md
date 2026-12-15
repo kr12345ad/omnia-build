@@ -11,11 +11,11 @@ repo outlines, and the Read-mode selection helper.
 
 ## Purpose
 
-`internal/codeintel` gives a future `Read` mode a compact, AST-derived view of
-Go files so the model can inspect signatures and one declaration plus its local
+`internal/codeintel` gives the `Read` tool a compact, AST-derived view of Go
+files so the model can inspect signatures and one declaration plus its local
 dependencies without loading whole files. It is a standalone, stdlib-only
-feature package: it does not import `internal/tool`, and `internal/tool/fs`
-does not import it yet. Non-Go paths are reported as unsupported by `Select`
+feature package; `internal/tool/fs` consumes its `Select` helper for the
+optional `mode` read. Non-Go paths are reported as unsupported by `Select`
 instead of returning a fake skeleton; existing raw-file reads stay the fallback.
 
 ## Contract
@@ -184,24 +184,20 @@ func EstimateTokens(text string) int
 
 ### Read-tool integration
 
-`internal/tool/fs/read.go` can call `Select` once the Read schema exposes an
-optional mode/symbol parameter; no registry or provider changes are needed
-here:
+`internal/tool/fs/read.go` calls `Select` when the model supplies
+`mode=auto|skeleton|symbol|range`; `mode=full`, no mode, and `anchors=true`
+keep the ordinary numbered read. The implementation returns `Selection.Text`
+as `ToolResult.Output`, records the file as read, and puts the resolved mode,
+line range, token estimate, and truncation note in metadata/hook data.
+Non-Go files and auto reads that cannot parse fall back to the raw read:
 
 ```go
-sel, err := codeintel.Select(filePath, codeintel.ModeAuto, symbol, offset, limit)
-if err != nil {
-    if errors.Is(err, codeintel.ErrSymbolNotFound) {
-        // fall back to the current raw read or report the missing symbol
-    }
-    // report err
-    return toolresult.NewErrorResult(name, err.Error())
+sel, err := codeintel.Select(filePath, codeintel.ReadMode(mode), symbol, startLine, endLine)
+if err == nil && !sel.Unsupported {
+    return readTool.codeIntelResult(filePath, info, sel, start)
 }
-if sel.Unsupported {
-    // keep the existing raw-file read path for non-Go files
-}
-// Map sel.Text lines onto toolresult.ContentLine, optionally starting at
-// sel.StartLine; sel.Tokens and sel.Note can feed metadata/truncation notes.
+// Explicit skeleton/symbol errors surface; auto and unsupported paths fall
+// back to the numbered read.
 ```
 
 ## Internals
