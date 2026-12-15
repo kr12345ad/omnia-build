@@ -72,8 +72,16 @@ func (h *Host) handleContextCommand(args string) {
 		h.handleContextCache()
 		return
 	}
-	rendered := oldchat.RenderContextUsage(h.contextUsage())
-	h.addNotice(chat.NoticeInfo, rendered)
+	n := chat.NewContextWindowNotice(h.contextUsage())
+	h.layout.Document.Add(n)
+	if h.layout.Transcript.FollowingEnd() {
+		h.layout.Transcript.ScrollToEnd()
+	} else {
+		h.refreshStatus()
+	}
+	if h.engine != nil {
+		h.engine.RequestRender()
+	}
 }
 
 func (h *Host) handleContextCache() {

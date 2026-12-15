@@ -165,7 +165,6 @@ func (h *Host) buildSubagentRows() []overlay.ListRow {
 			row := overlay.ListRow{
 				ID:         info.ID,
 				Name:       ancestor + branch + label,
-				Meta:       info.ID,
 				StateLabel: string(info.Status),
 				Enabled:    info.Status == task.StatusCompleted,
 				Warning:    info.Status == task.StatusRunning || info.Status == task.StatusStopped || info.Status == task.StatusKilled,
@@ -174,9 +173,6 @@ func (h *Host) buildSubagentRows() []overlay.ListRow {
 			var descParts []string
 			if info.AgentName != "" {
 				descParts = append(descParts, info.AgentName)
-			}
-			if depth > 0 {
-				descParts = append(descParts, fmt.Sprintf("depth %d", depth))
 			}
 			if d := subagentDuration(info); d > 0 {
 				descParts = append(descParts, d.Round(100*time.Millisecond).String())
@@ -423,4 +419,146 @@ func (h *Host) promptSubagentTask(taskID, message string) (string, error) {
 		})
 	}()
 	return fmt.Sprintf("Continuing %s (%s) in background.", label, taskID), nil
+}
+
+type hostAgentTreeHandler struct{ host *Host }
+
+func (h hostAgentTreeHandler) AgentTreeCreated(info task.TaskInfo) {
+	if h.host == nil || h.host.engine == nil {
+		return
+	}
+	h.host.engine.Update(func() { h.host.addSubagentTreeNotice(info) })
+}
+
+func (h hostAgentTreeHandler) AgentTreeCompleted(info task.TaskInfo) {
+	if h.host == nil || h.host.engine == nil {
+		return
+	}
+	h.host.engine.Update(func() { h.host.completeSubagentTreeNotice(info) })
+}
+
+func (h *Host) subagentSessionMatches(info task.TaskInfo) bool {
+	if h.session == nil {
+		return false
+	}
+	return info.ParentSessionID == "" || info.ParentSessionID == h.session.ID()
+}
+
+func (h *Host) subagentTreePrefix(info task.TaskInfo) string {
+	if info.ParentAgentTaskID == "" {
+		return ""
+	}
+	tasks := h.subagentTasks()
+	byID := make(map[string]task.TaskInfo, len(tasks))
+	children := make(map[string][]task.TaskInfo)
+	for _, t := range tasks {
+		byID[t.ID] = t
+		if t.ParentAgentTaskID != "" {
+			children[t.ParentAgentTaskID] = append(children[t.ParentAgentTaskID], t)
+		}
+	}
+	for id := range children {
+		list := children[id]
+		sort.SliceStable(list, func(i, j int) bool {
+			if !list[i].StartTime.Equal(list[j].StartTime) {
+				return list[i].StartTime.Before(list[j].StartTime)
+			}
+			return list[i].ID < list[j].ID
+		})
+		children[id] = list
+	}
+	var chain []task.TaskInfo
+	cur := info
+	seen := map[string]bool{}
+	for {
+		if seen[cur.ID] {
+			break
+		}
+		seen[cur.ID] = true
+		chain = append([]task.TaskInfo{cur}, chain...)
+		if cur.ParentAgentTaskID == "" {
+			break
+		}
+		parent, ok := byID[cur.ParentAgentTaskID]
+		if !ok {
+			break
+		}
+		cur = parent
+	}
+	if len(chain) < 2 {
+		return "├─ "
+	}
+	prefix := ""
+	for i := 0; i < len(chain)-1; i++ {
+		node := chain[i]
+		if node.ParentAgentTaskID == "" {
+			continue
+		}
+		sibs := children[node.ParentAgentTaskID]
+		if len(sibs) > 0 && sibs[len(sibs)-1].ID == node.ID {
+			prefix += "   "
+		} else {
+			prefix += "│  "
+		}
+	}
+	target := chain[len(chain)-1]
+	sibs := children[target.ParentAgentTaskID]
+	if len(sibs) == 0 || sibs[len(sibs)-1].ID == target.ID {
+		prefix += "└─ "
+	} else {
+		prefix += "├─ "
+	}
+	return prefix
+}
+
+func subagentNoticeText(prefix string, info task.TaskInfo) string {
+	label := subagentLabel(info)
+	parts := []string{prefix + label}
+	if info.AgentName != "" && !strings.EqualFold(info.AgentName, label) {
+		parts = append(parts, info.AgentName)
+	}
+	status := string(info.Status)
+	if info.Status == task.StatusRunning {
+		if d := subagentDuration(info); d >= time.Second {
+			status += fmt.Sprintf(" %.0fs", d.Seconds())
+		}
+	}
+	parts = append(parts, status)
+	return strings.Join(parts, " · ")
+}
+
+func (h *Host) addSubagentTreeNotice(info task.TaskInfo) {
+	if !h.subagentSessionMatches(info) {
+		return
+	}
+	if h.subagentNotices == nil {
+		h.subagentNotices = make(map[string]*chat.Notice)
+	}
+	if _, exists := h.subagentNotices[info.ID]; exists {
+		return
+	}
+	notice := h.addNotice(chat.NoticeInfo, subagentNoticeText(h.subagentTreePrefix(info), info))
+	h.subagentNotices[info.ID] = notice
+}
+
+func (h *Host) completeSubagentTreeNotice(info task.TaskInfo) {
+	if !h.subagentSessionMatches(info) {
+		return
+	}
+	notice := h.subagentNotices[info.ID]
+	if notice == nil {
+		h.addSubagentTreeNotice(info)
+		notice = h.subagentNotices[info.ID]
+	}
+	if notice == nil {
+		return
+	}
+	kind := chat.NoticeSuccess
+	switch info.Status {
+	case task.StatusFailed:
+		kind = chat.NoticeError
+	case task.StatusStopped, task.StatusKilled:
+		kind = chat.NoticeWarning
+	}
+	h.updateNotice(notice, kind, subagentNoticeText(h.subagentTreePrefix(info), info))
 }

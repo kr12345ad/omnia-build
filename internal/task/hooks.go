@@ -48,3 +48,41 @@ func notifyTaskCompleted(info TaskInfo) {
 		h.TaskCompleted(info)
 	}
 }
+
+// AgentTreeHandler receives create/complete notifications for nested agent
+// tasks (those with a ParentAgentTaskID), including foreground nested agents
+// that intentionally do not publish ordinary background task lifecycle events.
+type AgentTreeHandler interface {
+	AgentTreeCreated(info TaskInfo)
+	AgentTreeCompleted(info TaskInfo)
+}
+
+var agentTreeHandler struct {
+	mu      sync.RWMutex
+	handler AgentTreeHandler
+}
+
+// SetAgentTreeHandler installs or clears the nested-agent tree observer.
+func SetAgentTreeHandler(h AgentTreeHandler) {
+	agentTreeHandler.mu.Lock()
+	defer agentTreeHandler.mu.Unlock()
+	agentTreeHandler.handler = h
+}
+
+func notifyAgentTreeCreated(info TaskInfo) {
+	agentTreeHandler.mu.RLock()
+	h := agentTreeHandler.handler
+	agentTreeHandler.mu.RUnlock()
+	if h != nil {
+		h.AgentTreeCreated(info)
+	}
+}
+
+func notifyAgentTreeCompleted(info TaskInfo) {
+	agentTreeHandler.mu.RLock()
+	h := agentTreeHandler.handler
+	agentTreeHandler.mu.RUnlock()
+	if h != nil {
+		h.AgentTreeCompleted(info)
+	}
+}

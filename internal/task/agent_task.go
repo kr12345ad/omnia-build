@@ -348,9 +348,17 @@ func (t *AgentTask) finalizeAttempt(generation int, status TaskStatus, errText s
 	if !t.foreground {
 		publish = t.queueLifecycleLocked()
 	}
+	treeChild := t.parentAgentTaskID != ""
+	var treeInfo TaskInfo
+	if treeChild {
+		treeInfo = t.statusLocked()
+	}
 	t.mu.Unlock()
 	if publish {
 		t.publishLifecycle()
+	}
+	if treeChild {
+		notifyAgentTreeCompleted(treeInfo)
 	}
 }
 

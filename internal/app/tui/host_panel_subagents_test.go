@@ -38,13 +38,32 @@ func TestSubagentsPanelTreeAndPromptRunning(t *testing.T) {
 	side.SetIdentity("Auditor", "sess-side")
 	grand.SetIdentity("Scout", "sess-grand")
 
+	// Nested subagent creation is also reflected directly in the main transcript
+	// as a live tree entry, not only inside the /subagents panel.
+	h.addSubagentTreeNotice(child.GetStatus())
+	h.addSubagentTreeNotice(side.GetStatus())
+	h.addSubagentTreeNotice(grand.GetStatus())
+	h.Engine().RenderNow()
+	transcript := strings.Join(ht.ScreenLines(), "\n")
+	for _, want := range []string{"├─ Check nested tests", "└─ Check sibling branch", "│  └─ Inspect grandchild"} {
+		if !strings.Contains(transcript, want) {
+			t.Fatalf("main transcript missing nested tree entry %q:\n%s", want, transcript)
+		}
+	}
+	if strings.Contains(transcript, "depth 2") || strings.Contains(transcript, "root-tree") {
+		t.Fatalf("main transcript leaked internal tree/task labels:\n%s", transcript)
+	}
+
 	h.Submit("/subagents")
 	h.Engine().RenderNow()
 	screen := strings.Join(ht.ScreenLines(), "\n")
-	for _, want := range []string{"Subagents", "Review tree behavior", "Check nested tests", "Check sibling branch", "Inspect grandchild", "├─", "└─", "depth 2"} {
+	for _, want := range []string{"Subagents", "Review tree behavior", "Check nested tests", "Check sibling branch", "Inspect grandchild", "├─", "└─"} {
 		if !strings.Contains(screen, want) {
 			t.Fatalf("subagents tree missing %q:\n%s", want, screen)
 		}
+	}
+	if strings.Contains(screen, "root-tree") || strings.Contains(screen, "child-tree") || strings.Contains(screen, "depth 1") {
+		t.Fatalf("subagents panel leaked raw task IDs or depth labels:\n%s", screen)
 	}
 	h.dismissOverlay()
 

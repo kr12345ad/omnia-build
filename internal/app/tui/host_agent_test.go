@@ -72,7 +72,7 @@ func TestHostContextRemindersSubagentExecutorAndResume(t *testing.T) {
 	h.Submit("/context")
 	h.Engine().RenderNow()
 	ctxScreen := strings.Join(ht.ScreenLines(), "\n")
-	for _, want := range []string{"System prompt", "Tools", "Skills", "Memory files"} {
+	for _, want := range []string{"Context", "System prompt", "System tools", "Skills", "Memory files"} {
 		if !strings.Contains(ctxScreen, want) {
 			t.Fatalf("/context screen missing %q:\n%s", want, ctxScreen)
 		}

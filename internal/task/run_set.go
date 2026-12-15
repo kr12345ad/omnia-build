@@ -121,7 +121,11 @@ func (m *RunSet) RegisterTask(task BackgroundTask) {
 	m.tasks[task.GetID()] = task
 	m.mu.Unlock()
 
-	notifyTaskCreated(task.GetStatus())
+	info := task.GetStatus()
+	notifyTaskCreated(info)
+	if info.ParentAgentTaskID != "" {
+		notifyAgentTreeCreated(info)
+	}
 }
 
 // NewID mints a short random task ID. Exported because callers that create
@@ -260,5 +264,8 @@ func (m *RunSet) createForegroundAgentTask(id, parentAgentTaskID, name, descript
 	m.mu.Lock()
 	m.tasks[id] = t
 	m.mu.Unlock()
+	if parentAgentTaskID != "" {
+		notifyAgentTreeCreated(t.GetStatus())
+	}
 	return t
 }

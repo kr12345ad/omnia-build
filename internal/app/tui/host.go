@@ -139,6 +139,7 @@ type Host struct {
 	nextAgentColor            int
 	taskCompletionsShown      map[string]bool
 	awaitingTaskApprovals     map[string]bool
+	subagentNotices           map[string]*chat.Notice
 	activeOverlay             *tui.OverlayHandle
 	activeOverlayComp         tui.Component
 	activeAutopilot           *overlay.Autopilot
@@ -403,6 +404,7 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		recipeAuto:            recipeAuto,
 		recipeAfterMessages:   recipeAfterMessages,
 		recipeCaptured:        make(map[string]bool),
+		subagentNotices:       make(map[string]*chat.Notice),
 	}
 	if bindings, err := recipe.NewDefaultBindingStore(); err == nil {
 		h.recipeBindings = bindings
@@ -579,6 +581,7 @@ func (h *Host) Close() error {
 	h.executeShutdownHooks()
 	mail.Unregister(mail.Main)
 	task.SetLifecycleHandler(nil)
+	task.SetAgentTreeHandler(nil)
 	h.exitGroup()
 	var err error
 	if h.runtime != nil && h.runtime.Active() {

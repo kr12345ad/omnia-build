@@ -572,6 +572,7 @@ func (h *Host) wireTaskLifecycle() {
 			}
 		},
 	})
+	task.SetAgentTreeHandler(hostAgentTreeHandler{host: h})
 }
 
 func (h *Host) bindMainBroker(owner *session.Session) {

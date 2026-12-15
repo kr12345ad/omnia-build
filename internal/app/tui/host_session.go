@@ -197,6 +197,7 @@ func (h *Host) resetConversation() {
 	h.nextAgentColor = 0
 	clear(h.taskCompletionsShown)
 	clear(h.awaitingTaskApprovals)
+	clear(h.subagentNotices)
 	if h.tracker != nil {
 		_ = h.tracker.SetStorageDir("")
 		h.tracker.Reset()
@@ -241,6 +242,7 @@ func (h *Host) rebuildTranscriptFromSession() {
 	clear(h.agentIdentities)
 	h.nextAgentColor = 0
 	clear(h.taskCompletionsShown)
+	clear(h.subagentNotices)
 	if h.session == nil || h.sessions == nil {
 		return
 	}
