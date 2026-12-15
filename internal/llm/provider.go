@@ -65,6 +65,11 @@ type Meta struct {
 	// variables alone is not the whole story — Vertex authenticates through
 	// gcloud, not through anything typed here.
 	Hint string
+	// Ready answers when a credential cannot be described by EnvVars alone.
+	// Nil keeps the normal environment-only check. Dynamic providers use it
+	// for imported credentials that live in the secret store under a name the
+	// catalog does not publish.
+	Ready func() bool
 }
 
 // ProviderDisplay is how a provider is presented, shared by its auth methods.

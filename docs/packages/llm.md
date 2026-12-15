@@ -70,6 +70,21 @@ func Default() *Conn
 ```
 
 
+## Dynamic providers
+
+The built-in vendor table covers San's first-party providers. `RegisterDynamic`
+is the runtime seam for everything else: an OpenCode catalog row, a provider
+imported from `auth.json`, or a user-defined OpenAI-compatible endpoint.
+A dynamic spec carries the provider ID, display name, wire protocol, base URL,
+credential environment variables, fixed headers, model baseline, and optional
+pricing. It registers the same `Provider`/`Factory` pair the static table uses,
+so the picker, model cache, status line, and inference path do not need a second
+provider path.
+
+`Meta.Ready` lets a dynamic provider answer readiness from a secret it imported
+rather than from a published environment variable. `RegisterDynamic` never
+writes the secret store; the caller owns that decision.
+
 ## Internals
 
 One file per subject:
