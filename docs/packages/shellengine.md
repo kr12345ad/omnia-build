@@ -9,9 +9,9 @@ Persistent bounded shell execution: warm sessions, read-only Go fast paths, outp
 
 ## Purpose
 
-`internal/shellengine` is the standalone execution layer intended to replace the current Bash tool internals later. It keeps 2–4 warm shell processes alive over pipes so state such as `cd`, `export`, functions, and shell options survives between commands; serves simple read-only commands in-process; compacts noisy output into an exit-code-aware delta; serializes mutating commands through canonical resource locks; and kills hung or prompting commands by process group.
+`internal/shellengine` keeps 2–4 warm shell processes alive over pipes, serves simple read-only commands in-process, compacts noisy output into an exit-code-aware delta, serializes mutating commands through canonical resource locks, and kills hung or prompting commands by process group.
 
-The package owns execution mechanics only. Permission checks, approval, presentation, background tasks, and interactive prompt answering stay with callers; nothing in `internal/tool/fs` or the TUI is wired to it yet.
+The Bash tool (`internal/tool/fs/shell_engine.go`) now routes simple foreground commands (bash/zsh, no pipelines/redirection/expansion/control operators) through a warm pooled `shellengine.Pool` with shared locks and a bounded pool cache. Complex scripts, interactive prompt-responder executions, background tasks, and PowerShell keep the legacy per-command path so existing semantics stay intact. The package itself still owns execution mechanics only; permission checks, approval, presentation, and background tasks stay with callers.
 
 ## Contract
 
@@ -195,7 +195,7 @@ func Compact(text string, maxBytes int) (string, bool)
 
 ## Integration Notes (Replacing Bash Tool Internals Later)
 
-- **Not wired yet.** `internal/tool/fs` and TUI files are untouched. To adopt later, construct a `Pool` (or per-conversation `Session`) at the tool/runtime owner and pass commands after existing permission/approval checks; map `Result` onto `toolresult.ToolResult`: `ExitCode`/`Stderr`/`Delta` for output and errors, `Summary` for subtitle, `Stop`/`TimedOut`/`Prompt`/`AbortReason` for timeout/prompt/abort messaging, and `FastPath` for telemetry.
+- **Bash wiring.** `internal/tool/fs/shell_engine.go` creates a Pool per (shell, cwd, env fingerprint) after permission/approval, maps `Result` onto `toolresult.ToolResult` (stdout/stderr, exit-code/timeout/prompt errors, `LineCount`, `Tail`, and tracked `Cwd`), streams progress through `shellengine.Stream`, and evicts old pools with Close when more than 8 are cached. Complex commands remain on the legacy path.
 - **Fast-path gating**: run existing permission preparation first. `Pool.Run` only decides execution; it never asks for approval. If the session's tracked cwd is untrusted (for example a non-host path), the pool automatically skips fast paths.
 - **State ownership**: use one `Pool` per workspace/tool lifetime for sticky sequential state, or hold a `Session` directly when a conversation needs isolated persistent state. Pass a shared `*Locks` via `Config.Locks` if other tools/filesystem mutations should coordinate with shell mutations.
 - **Current Bash features to preserve outside this package**: live progress streaming and background tasks (`internal/task`), pty-based prompt answering/credential responder (this engine detects and kills prompts instead of answering them), plugin env providers (pass resolved env via `Config.Env`), cwd tracking file/hook response (use `Session.Cwd()`), and shell-selection metadata (`proc.Shell` / `proc.Shells()`). A future responder hook can sit between `DetectPrompt` and the watchdog kill; `Stream` can carry auto-abort rules such as fatal deploy/test markers.
