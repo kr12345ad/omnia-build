@@ -1,0 +1,22 @@
+{
+  "model": "old/model",
+  "provider": {
+    "acme": {
+      "name": "Global Acme",
+      "options": {
+        "baseURL": "https://global.test/v1",
+        "apiKey": "sk-global-secret",
+        "headers": {
+          "X-A": "1",
+          "X-Shared": "global"
+        }
+      },
+      "models": {
+        "acme-large": {
+          "name": "Global Model",
+          "options": {"a": 1, "shared": "global"}
+        }
+      }
+    }
+  }
+}

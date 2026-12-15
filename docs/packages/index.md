@@ -19,6 +19,7 @@ and [dependency rules](../operations/dependency-rules.md) for ownership and laye
 | [inspector](inspector.md) | Transcript inspection and replay |
 | [llm](llm.md) | Models and providers |
 | [mcp](mcp.md) | External tool servers |
+| [opencodecompat](opencodecompat.md) | Read-only OpenCode provider compatibility |
 | [plugin](plugin.md) | Extension installation and loading |
 | [reminder](reminder.md) | Context reminders |
 | [search](search.md) | Web search backends |

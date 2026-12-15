@@ -1,0 +1,4 @@
+{
+  "enabled_providers": ["acme", "anthropic", "amazon-bedrock"],
+  "disabled_providers": ["anthropic"]
+}

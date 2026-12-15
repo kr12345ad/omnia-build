@@ -1,0 +1,55 @@
+{
+  // Project OpenCode configuration used by the compatibility tests.
+  "$schema": "https://opencode.ai/config.json",
+  "model": "acme/acme-large",
+  "small_model": "acme/acme-small",
+  "provider": {
+    "acme": {
+      "options": {
+        "baseURL": "https://gateway.acme.test/v1",
+        /* Headers merge with other config files. */
+        "headers": {
+          "X-Tenant": "san-test",
+          "Authorization": "Bearer config-secret"
+        }
+      },
+      "models": {
+        "acme-large": {
+          "name": "Acme Large (Override)",
+          "limit": {"context": 256000},
+          "options": {"reasoningEffort": "high"}
+        }
+      }
+    },
+    "github-copilot": {
+      "options": {"headers": {"X-Copilot-Client": "san"}}
+    },
+    "openai": {
+      "models": {
+        "gpt-x": {"limit": {"output": 32768}}
+      }
+    },
+    "my-gateway": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "My Gateway",
+      "env": ["MY_GATEWAY_KEY"],
+      "options": {
+        "baseURL": "https://gateway.example.test/v1",
+        "apiKey": "sk-config-secret",
+        "headers": {"X-Gateway": "1"}
+      },
+      "models": {
+        "gw-model": {
+          "name": "Gateway Model",
+          "tool_call": true,
+          "reasoning": false,
+          "limit": {"context": 64000, "output": 4096},
+          "cost": {"input": 0, "output": 0},
+          "modalities": {"input": ["text"], "output": ["text"]},
+          "options": {"temperature": 0.2}
+        }
+      }
+    }
+  },
+  "disabled_providers": ["disabled-one"],
+}
