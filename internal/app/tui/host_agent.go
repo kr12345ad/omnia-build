@@ -62,6 +62,12 @@ func (h *Host) wireReminderProviders() {
 		return h.cachedProjectInstructions
 	})
 	h.reminders.Register(reminder.ProviderGroup, group.Roster)
+	h.reminders.Register(reminder.ProviderRecipe, func() string {
+		if h.recipeBindings == nil || h.session == nil {
+			return ""
+		}
+		return h.recipeBindings.SystemForSession(h.session.ID())
+	})
 }
 
 func (h *Host) refreshMemoryContext(cwd, loadReason string) {

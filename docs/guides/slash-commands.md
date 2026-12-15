@@ -9,6 +9,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/quota` | Show the current model’s latest subscription quota snapshot (the same reading as the status bar); does not send a model request |
 | `/models` | Select model and manage provider connections |
 | `/providers` | Browse provider connections and credential status; `refresh` reloads them |
+| `/recipe` | Browse and apply workspace recipes; `new`, `use`, `clear`, `show`, `delete`, `rename`, `export` |
 | `/persona` | Switch the active persona (alias: `/identity`) |
 | `/clear` | Clear chat history |
 | `/tree` | Browse and switch branches in this session (`/tree label <name>` \| `clear` bookmarks the current head) |
@@ -20,7 +21,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/skills` | Manage skill states |
 | `/agents` | Manage agents |
 | `/tasks` | Inspect background tasks, review approvals and stop a task |
-| `/context` | Show what is filling the context window; `/context limit <window> <output>` \| `reset` overrides it |
+| `/context` | Show what is filling the context window; `/context cache` shows prefix-cache telemetry; `/context limit <window> <output>` \| `reset` overrides it |
 | `/compact` | Compress conversation history |
 | `/btw <question>` | Ask a side question, even mid-turn, without adding it to the conversation |
 | `/recap` | Recap where this session stands: the goal, now, and the next step |

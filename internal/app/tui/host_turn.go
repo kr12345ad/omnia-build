@@ -11,6 +11,7 @@ import (
 	"github.com/genai-io/san/internal/app/tui/chat"
 	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
 	"github.com/genai-io/san/internal/app/tuilegacy/input"
+	"github.com/genai-io/san/internal/contextpack"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/persona"
@@ -659,6 +660,11 @@ func (h *Host) recordInferenceUsage(resp *ai.Response) {
 		return
 	}
 	h.contextTokens = resp.Usage.Total()
+	h.cacheUsage = contextpack.Usage{
+		InputTokens:      resp.Usage.Input,
+		CacheReadTokens:  resp.Usage.CacheRead,
+		CacheWriteTokens: resp.Usage.CacheWrite,
+	}
 	if h.currentModel != nil {
 		if c, ok := llm.EstimateCost(h.currentModel.Provider, h.currentModel.AuthMethod, h.currentModel.ModelID, resp.Usage); ok {
 			h.cost = h.cost.Add(c)

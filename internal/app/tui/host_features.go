@@ -68,9 +68,20 @@ func (h *Host) handleContextCommand(args string) {
 	if sub, rest, _ := strings.Cut(strings.TrimSpace(args), " "); sub == "limit" {
 		h.handleContextLimit(rest)
 		return
+	} else if sub == "cache" {
+		h.handleContextCache()
+		return
 	}
 	rendered := oldchat.RenderContextUsage(h.contextUsage())
 	h.addNotice(chat.NoticeInfo, rendered)
+}
+
+func (h *Host) handleContextCache() {
+	if h.cacheUsage.TotalInputTokens() == 0 {
+		h.addNotice(chat.NoticeInfo, "No completed turn yet. Cache telemetry appears after the first model response.")
+		return
+	}
+	h.addNotice(chat.NoticeInfo, "Context cache\n"+h.cacheUsage.Summary())
 }
 
 func (h *Host) handleContextLimit(args string) {

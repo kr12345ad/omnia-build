@@ -238,6 +238,10 @@ func (h *Host) handleSlashCommand(text string) bool {
 		h.handleProvidersCommand(args)
 		return true
 
+	case "recipe", "recipes":
+		h.handleRecipeCommand(args)
+		return true
+
 	case "settings":
 		h.openSettingsPanel()
 		return true
@@ -566,6 +570,7 @@ func (h *Host) openCommandPalette() {
 	rows := []overlay.ListRow{
 		{ID: "/models", Name: "Models & Providers", Meta: "/models", Description: "Switch model, adjust thinking effort, connect or configure providers"},
 		{ID: "/providers", Name: "Providers", Meta: "/providers", Description: "Browse connections and credential status; open Models to connect"},
+		{ID: "/recipe", Name: "Workspace Recipes", Meta: "/recipe", Description: "Save, apply, or remove a working-style recipe for this session"},
 		{ID: "/settings", Name: "Settings", Meta: "/settings", Description: "Appearance, permissions, context bar, git bar, preview lines"},
 		{ID: "/resume", Name: "Resume Session", Meta: "/resume", Description: "Browse, resume, fork, or delete saved sessions"},
 		{ID: "/tree", Name: "Session Tree", Meta: "/tree", Description: "Browse and switch branches in this session"},

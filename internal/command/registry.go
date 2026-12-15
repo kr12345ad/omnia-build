@@ -49,6 +49,7 @@ func builtinCommands() []Info {
 		{Name: "identity", Description: "Switch the active persona (/identity <name>, or /identity to open the picker)", Group: "Agents & automation", AliasOf: "persona"},
 		{Name: "persona", Description: "Switch the active persona (/persona <name>, or /persona to open the picker)", Group: "Agents & automation"},
 		{Name: "context", Description: "Show what fills the context window · /context limit <window> <output> | reset to override it", Group: "Model & context"},
+		{Name: "recipe", Description: "Browse and apply workspace recipes (/recipe new|use|clear|show|delete|rename|export)", Group: "Agents & automation"},
 		{Name: "compact", Description: "Summarize conversation to reduce context size", Group: "Model & context"},
 		{Name: "btw", Description: "Ask a side question, even mid-turn, without adding it to the conversation", Group: "Session"},
 		{Name: "recap", Description: "Recap where this session stands: the goal, now, and the next step", Group: "Session"},

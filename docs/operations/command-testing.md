@@ -24,7 +24,7 @@ Wait for the prompt before sending input. `/mod` should suggest `/models` before
 | Input | What to check |
 |---|---|
 | `/help` | The available commands are listed. |
-| `/models`, `/providers`, `/search`, `/skills`, `/agents`, `/mcp`, `/plugin`, `/memory`, `/resume`, `/tools` | Each opens its corresponding picker or panel. |
+| `/models`, `/providers`, `/recipe`, `/search`, `/skills`, `/agents`, `/mcp`, `/plugin`, `/memory`, `/resume`, `/tools` | Each opens its corresponding picker or panel. |
 | `/think` | With multiple advertised efforts, the status bar changes to the next one. |
 | `/context limit` | Usage explains how to set or reset the limit. |
 | `/init` | Check for `AGENTS.md` in the disposable workspace after initialization. |

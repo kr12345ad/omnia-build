@@ -20,7 +20,7 @@ and small-pack export/import, and the stable system-prompt block attached to a
 bound session. It has no TUI, command-registry, tool-registry or session
 package dependencies; hosts pass workspace state and evidence in.
 
-The user-facing commands will live under `/recipe` (list, show, save, apply,
+The user-facing commands live under `/recipe` (list, show, save, apply,
 rename, delete, export, import). Auto-learn is **opt-in** and off by default:
 `SelectCapture` is a pure decision function and nothing runs in the
 background unless a host explicitly enables capture and persists the plan.
@@ -317,10 +317,11 @@ there is no package singleton.
   `SelectCapture`, and persists with `ApplyCapture`. The selection function is
   deterministic and safe to call at turn end or on demand. Nothing in this
   package starts a capture automatically.
-- Planned wiring (not in this package yet): register `/recipe` commands in
-  `internal/command`, add TUI pickers/editors and settings for the opt-in
-  auto-learn flag, and feed session evidence plus `SystemForSession` into the
-  runtime system-prompt assembly.
+- Host wiring: `/recipe` commands are registered in the TUI and bind recipes
+  through the session binding store. The TUI registers a `recipe` reminder
+  provider that returns `SystemForSession`, so a bound recipe is appended as a
+  stable tail block on the next message. Remaining work: a profile/notes editor
+  and the opt-in auto-learn setting/trigger.
 
 ## Tests
 

@@ -63,10 +63,20 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "plugin marketplace sync", Description: "Sync a marketplace"},
 	},
 	"context": {
+		{Name: "context cache", Description: "Show provider-reported prefix-cache telemetry"},
 		{Name: "context limit", Description: "Override the context and output limits"},
 	},
 	"providers": {
 		{Name: "providers refresh", Description: "Reload provider connections and credential status"},
+	},
+	"recipe": {
+		{Name: "recipe new", Description: "Save the current workspace as a recipe"},
+		{Name: "recipe use", Description: "Apply a recipe to this session"},
+		{Name: "recipe clear", Description: "Remove recipes from this session"},
+		{Name: "recipe show", Description: "Show a recipe's prompt"},
+		{Name: "recipe delete", Description: "Delete a saved recipe"},
+		{Name: "recipe rename", Description: "Rename a saved recipe"},
+		{Name: "recipe export", Description: "Export a recipe as JSON"},
 	},
 	"context limit": {
 		{Name: "context limit reset", Description: "Clear the context limit override"},

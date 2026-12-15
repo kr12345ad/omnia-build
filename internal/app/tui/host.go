@@ -20,6 +20,7 @@ import (
 	"github.com/genai-io/san/internal/app/tuilegacy/input"
 	"github.com/genai-io/san/internal/app/tuilegacy/widgets"
 	"github.com/genai-io/san/internal/command"
+	"github.com/genai-io/san/internal/contextpack"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/cron"
 	"github.com/genai-io/san/internal/flow"
@@ -33,6 +34,7 @@ import (
 	"github.com/genai-io/san/internal/mcp"
 	"github.com/genai-io/san/internal/persona"
 	"github.com/genai-io/san/internal/plugin"
+	"github.com/genai-io/san/internal/recipe"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/runtime/mail"
 	"github.com/genai-io/san/internal/runtime/reminder"
@@ -80,28 +82,30 @@ type Host struct {
 	queuedImages      []map[int]core.Attachment // pasted images captured per pendingQueue entry
 
 	// Feature handles
-	settings     *setting.Settings
-	sessionPerms *setting.SessionPermissions
-	llmConn      *llm.Conn
-	store        *llm.Store
-	sessions     *session.Store
-	session      *session.Session
-	runtime      *runtime.Runtime
-	tools        *tool.Registry
-	hooks        *hook.Engine
-	skills       *skill.Registry
-	subagents    *subagent.Registry
-	commands     *command.Registry
-	tasks        *task.RunSet
-	cron         *cron.Scheduler
-	flows        *flow.Scheduler
-	tracker      *todo.Store
-	mcp          *mcp.ServerSet
-	plugins      *plugin.Registry
-	personas     *persona.Registry
-	reminders    *reminder.Queue
-	fileCache    *filecache.Cache
-	fileViews    *fs.FileViews
+	settings       *setting.Settings
+	sessionPerms   *setting.SessionPermissions
+	llmConn        *llm.Conn
+	store          *llm.Store
+	sessions       *session.Store
+	session        *session.Session
+	runtime        *runtime.Runtime
+	tools          *tool.Registry
+	hooks          *hook.Engine
+	skills         *skill.Registry
+	subagents      *subagent.Registry
+	commands       *command.Registry
+	tasks          *task.RunSet
+	cron           *cron.Scheduler
+	flows          *flow.Scheduler
+	tracker        *todo.Store
+	mcp            *mcp.ServerSet
+	plugins        *plugin.Registry
+	personas       *persona.Registry
+	reminders      *reminder.Queue
+	recipes        *recipe.Store
+	recipeBindings *recipe.BindingStore
+	fileCache      *filecache.Cache
+	fileViews      *fs.FileViews
 
 	// Active conversation state (UI goroutine owned)
 	provider                  llm.Provider
@@ -116,6 +120,7 @@ type Host struct {
 	compacting                bool
 	compactCancel             context.CancelFunc
 	contextTokens             int
+	cacheUsage                contextpack.Usage
 	cost                      llm.CostTotal
 	activeRecipe              string
 	streaming                 bool
@@ -390,6 +395,11 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		pendingImages:         make(map[int]core.Attachment),
 		personaOverride:       personaOverride,
 	}
+	if bindings, err := recipe.NewDefaultBindingStore(); err == nil {
+		h.recipeBindings = bindings
+	} else {
+		log.Logger().Warn("load recipe bindings", zap.Error(err))
+	}
 	group.BindSession(func() string {
 		if h.session == nil {
 			return ""
@@ -486,6 +496,7 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 	h.wireTaskLifecycle()
 	h.configureAsyncHookCallback()
 	h.bindSessionLifecycle()
+	h.syncActiveRecipe()
 	h.rebuildAutopilotJudge()
 	h.refreshMissionOffer()
 	if len(untrustedFindings) > 0 {

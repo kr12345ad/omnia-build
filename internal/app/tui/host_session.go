@@ -8,6 +8,7 @@ import (
 
 	"github.com/genai-io/san/internal/app/tui/chat"
 	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
+	"github.com/genai-io/san/internal/contextpack"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/tool"
@@ -134,6 +135,7 @@ func (h *Host) resumeSessionByID(ctx context.Context, rawID string) error {
 	h.rebuildTranscriptFromSession()
 	h.restoreSessionMetadata()
 	h.bindSessionLifecycle()
+	h.syncActiveRecipe()
 	return nil
 }
 
@@ -182,6 +184,7 @@ func (h *Host) resetConversation() {
 		h.fileCache.Clear()
 	}
 	h.contextTokens = 0
+	h.cacheUsage = contextpack.Usage{}
 	h.compressions = 0
 	h.activeAssistant = nil
 	h.lastFailedAssistant = nil
@@ -208,9 +211,24 @@ func (h *Host) resetConversation() {
 		h.layout.Document.Add(h.layout.Welcome)
 	}
 	h.bindSessionLifecycle()
+	h.syncActiveRecipe()
 	h.layout.Transcript.ScrollToEnd()
 	h.refreshStatus()
 	h.engine.RequestRender()
+}
+
+// syncActiveRecipe reflects the most recently bound recipe into the status
+// snapshot. The binding store is the source of truth; a new session simply has
+// no bindings.
+func (h *Host) syncActiveRecipe() {
+	h.activeRecipe = ""
+	if h.recipeBindings == nil || h.session == nil {
+		return
+	}
+	bindings := h.recipeBindings.ForSession(h.session.ID())
+	if len(bindings) > 0 {
+		h.activeRecipe = bindings[len(bindings)-1].Name
+	}
 }
 
 func (h *Host) rebuildTranscriptFromSession() {
@@ -229,6 +247,7 @@ func (h *Host) rebuildTranscriptFromSession() {
 	snap := h.session.Snapshot()
 	rows := h.sessions.ChatRows(snap)
 	h.contextTokens = lastBranchContextTokens(&snap)
+	h.cacheUsage = contextpack.Usage{}
 	if len(rows) == 0 && h.layout.Welcome != nil {
 		h.layout.Document.Add(h.layout.Welcome)
 	}
