@@ -26,6 +26,7 @@ and [dependency rules](../operations/dependency-rules.md) for ownership and laye
 | [plugin](plugin.md) | Extension installation and loading |
 | [reminder](reminder.md) | Context reminders |
 | [search](search.md) | Web search backends |
+| [codeintel](codeintel.md) | Go AST structural slicing and symbol index |
 | [reflect/skill](auto-skill.md) | Auto Skill review and validated changes |
 | [recipe](recipe.md) | Workspace recipes, learned profiles, and session bindings |
 | [session](session.md) | Session persistence, resume, and fork |
