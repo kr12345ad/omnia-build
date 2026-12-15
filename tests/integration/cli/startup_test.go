@@ -73,12 +73,12 @@ func TestVersionCommand(t *testing.T) {
 		t.Fatalf("expected at least 2 lines of output, got %d:\n%s", len(lines), out)
 	}
 
-	// First line: san version <ver>
+	// First line: Omnia Build version <ver>
 	first := strings.TrimSpace(lines[0])
-	if !strings.HasPrefix(first, "san version ") {
-		t.Errorf("expected first line to start with 'san version ', got: %q", first)
+	if !strings.HasPrefix(first, "Omnia Build version ") {
+		t.Errorf("expected first line to start with 'Omnia Build version ', got: %q", first)
 	}
-	ver := strings.TrimPrefix(first, "san version ")
+	ver := strings.TrimPrefix(first, "Omnia Build version ")
 	if ver == "" {
 		t.Error("version string is empty")
 	}
