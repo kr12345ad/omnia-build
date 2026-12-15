@@ -98,8 +98,11 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 		if err != nil && mode != string(codeintel.ModeAuto) {
 			return toolresult.NewErrorResult(t.Name(), err.Error())
 		}
-		// A non-Go file or an auto read that cannot be parsed falls back to
-		// the ordinary full read. The note below keeps the fallback visible.
+		if sel.Unsupported && mode != string(codeintel.ModeAuto) {
+			return toolresult.NewErrorResult(t.Name(), sel.Text)
+		}
+		// An auto read that cannot parse or that targets a non-Go file falls
+		// back to the ordinary full read.
 	}
 
 	// Open file

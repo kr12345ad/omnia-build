@@ -114,6 +114,13 @@ func TestReadCodeIntelAnchorsForceFullAndNonGoFallsBack(t *testing.T) {
 	if !fallback.Success || !strings.Contains(fallback.FormatForLLM(), "plain text") {
 		t.Fatalf("non-Go auto read did not fall back: %+v", fallback)
 	}
+	explicit := tool.Execute(context.Background(), map[string]any{
+		"file_path": nonGo,
+		"mode":      "skeleton",
+	}, "")
+	if explicit.Success || !strings.Contains(explicit.Error, "not a Go source file") {
+		t.Fatalf("non-Go explicit skeleton should fail clearly: %+v", explicit)
+	}
 }
 
 func TestReadCodeIntelMissingSymbol(t *testing.T) {
