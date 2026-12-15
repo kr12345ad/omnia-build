@@ -36,6 +36,7 @@ the assignment changes.
 | Path | Layer | Responsibility |
 | --- | --- | --- |
 | `internal/core` | `core` | Shared contracts for messages, tools, agents, sections, and system prompts. |
+| `internal/contextpack` | `core` | Prefix-cache-aware request context layout: stable slots, dynamic tail, fingerprinting, and cache telemetry. |
 
 ## Feature Packages
 
