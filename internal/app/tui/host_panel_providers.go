@@ -76,7 +76,7 @@ func (h *Host) openProvidersPanel() {
 		ShowInlineDesc: true,
 		SearchHint:     "Filter providers...",
 		EmptyMessage:   "No matching providers",
-		Hints:          "↑/↓ navigate · Enter open Models · Ctrl+I import OpenCode · Ctrl+R refresh · Ctrl+D disconnect · Esc close",
+		Hints:          "↑/↓ navigate · Enter connect · Ctrl+I import OpenCode · Ctrl+R refresh · Ctrl+D disconnect · Esc close",
 		Shortcuts: map[rune]string{
 			'i': "import",
 			'r': "refresh",
@@ -88,7 +88,7 @@ func (h *Host) openProvidersPanel() {
 			switch key {
 			case "enter":
 				h.dismissOverlay()
-				h.openModelPicker()
+				h.openModelPickerFocused(pid)
 			case "import":
 				panel.SetStatus("Reading OpenCode providers…", false)
 				go func() {
@@ -129,6 +129,7 @@ func (h *Host) openProvidersPanel() {
 }
 
 func (h *Host) buildProviderRows() []overlay.ListRow {
+	llm.EnsureOpenCodeProviders()
 	statuses := llm.GetProvidersWithStatus(h.store)
 	rows := make([]overlay.ListRow, 0, len(statuses))
 	for _, pid := range llm.ProvidersByOrder() {
@@ -137,11 +138,17 @@ func (h *Host) buildProviderRows() []overlay.ListRow {
 			continue
 		}
 		var names []string
+		var envVars []string
 		connected := false
 		ready := false
 		hint := ""
 		for _, method := range methods {
 			names = append(names, method.Meta.DisplayName)
+			for _, envVar := range method.Meta.EnvVars {
+				if envVar != "" && !containsString(envVars, envVar) {
+					envVars = append(envVars, envVar)
+				}
+			}
 			switch method.Status {
 			case llm.StatusConnected:
 				connected = true
@@ -157,7 +164,7 @@ func (h *Host) buildProviderRows() []overlay.ListRow {
 			Name:        llm.ProviderDisplayName(pid),
 			Meta:        strings.Join(names, " · "),
 			StateLabel:  "not configured",
-			Description: "No credential configured. Open Models to add one.",
+			Description: "No credential configured. Enter to connect.",
 		}
 		switch {
 		case connected:
@@ -167,10 +174,12 @@ func (h *Host) buildProviderRows() []overlay.ListRow {
 		case ready:
 			row.Warning = true
 			row.StateLabel = "credential ready"
-			row.Description = "Credential found; open Models to connect."
+			row.Description = "Credential found; Enter to connect."
 		}
 		if hint != "" && !connected {
 			row.Description = hint
+		} else if len(envVars) > 0 && !connected && !ready {
+			row.Description = "Needs " + strings.Join(envVars, " / ") + " · Enter to connect"
 		}
 		rows = append(rows, row)
 	}
@@ -178,12 +187,39 @@ func (h *Host) buildProviderRows() []overlay.ListRow {
 		if rows[i].Enabled != rows[j].Enabled {
 			return rows[i].Enabled
 		}
+		pi, pj := providerRowPriority(rows[i].ID), providerRowPriority(rows[j].ID)
+		if pi != pj {
+			return pi < pj
+		}
 		if rows[i].Warning != rows[j].Warning {
 			return rows[i].Warning
 		}
 		return rows[i].Name < rows[j].Name
 	})
 	return rows
+}
+
+// providerRowPriority keeps the hosted OpenCode gateways visible at the top
+// of provider lists so they can be configured without hunting through hundreds
+// of imported models.dev rows.
+func providerRowPriority(id string) int {
+	switch id {
+	case "opencode-go":
+		return 0
+	case "opencode":
+		return 1
+	default:
+		return 2
+	}
+}
+
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *Host) providerConnectedAuth(pid llm.ProviderID) (llm.AuthMethod, bool) {

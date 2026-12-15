@@ -3,14 +3,131 @@ package llm
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/genai-io/sdk-go/pkg/ai"
 
 	"github.com/genai-io/san/internal/opencodecompat"
 )
+
+// coreOpenCodeProviderIDs are the hosted OpenCode gateways that should be
+// available out of the box in /providers and /models. The rest of the
+// models.dev catalog stays opt-in through /providers import.
+var coreOpenCodeProviderIDs = []string{"opencode-go", "opencode"}
+
+// coreOpenCodeOnce guards EnsureOpenCodeProviders, which lazily registers the
+// hosted OpenCode gateways the first time the UI or a non-interactive run
+// needs the provider registry. Keeping it lazy avoids parsing the full
+// models.dev catalog for commands like `omnia version`.
+var coreOpenCodeOnce sync.Once
+
+// EnsureOpenCodeProviders registers the hosted OpenCode gateways if they are
+// not already known. Safe to call from any goroutine.
+func EnsureOpenCodeProviders() {
+	coreOpenCodeOnce.Do(registerCoreOpenCodeProviders)
+}
+
+// EnsureProvider lazily registers the hosted OpenCode gateways when id names
+// one of them. Other providers are built in or were registered explicitly.
+func EnsureProvider(id ProviderID) {
+	if slices.Contains(coreOpenCodeProviderIDs, string(id)) {
+		EnsureOpenCodeProviders()
+	}
+}
+
+func registerCoreOpenCodeProviders() {
+	allKnown := true
+	for _, id := range coreOpenCodeProviderIDs {
+		if _, exists := GetMeta(ProviderID(id), AuthAPIKey); !exists {
+			allKnown = false
+			break
+		}
+	}
+	if allKnown {
+		return
+	}
+	plan, err := opencodecompat.Import(opencodecompat.ImportOptions{})
+	if err != nil {
+		// A malformed local OpenCode file must not hide the hosted providers.
+		emptyDir := filepath.Join(os.TempDir(), "omnia-opencode-no-config")
+		plan, err = opencodecompat.Import(opencodecompat.ImportOptions{
+			WorkDir:     emptyDir,
+			HomeDir:     emptyDir,
+			AuthContent: "{}",
+		})
+		if err != nil {
+			plan = &opencodecompat.Plan{}
+		}
+	}
+	byID := make(map[string]opencodecompat.ProviderSpec, len(plan.Providers))
+	for _, spec := range plan.Providers {
+		byID[spec.ID] = spec
+	}
+	catalog := opencodecompat.EmbeddedCatalog()
+	for _, id := range coreOpenCodeProviderIDs {
+		if _, exists := GetMeta(ProviderID(id), AuthAPIKey); exists {
+			continue
+		}
+		spec, ok := byID[id]
+		if !ok {
+			// The user's OpenCode config may narrow enabled_providers; keep
+			// the core gateways reachable anyway.
+			spec, ok = openCodeCatalogSpec(catalog, id)
+			if !ok {
+				continue
+			}
+		}
+		dyn, err := openCodeDynamicSpec(spec)
+		if err != nil {
+			continue
+		}
+		_ = RegisterDynamic(dyn)
+	}
+}
+
+// openCodeCatalogSpec builds a ProviderSpec directly from the embedded catalog
+// for one provider, without applying local config filters.
+func openCodeCatalogSpec(catalog *opencodecompat.Catalog, id string) (opencodecompat.ProviderSpec, bool) {
+	if catalog == nil {
+		return opencodecompat.ProviderSpec{}, false
+	}
+	cp, ok := catalog.Providers[id]
+	if !ok {
+		return opencodecompat.ProviderSpec{}, false
+	}
+	resolved := opencodecompat.ResolveProvider(cp, nil, opencodecompat.Auth{})
+	ids := make([]string, 0, len(cp.Models))
+	for modelID := range cp.Models {
+		ids = append(ids, modelID)
+	}
+	slices.Sort(ids)
+	models := make([]opencodecompat.CatalogModel, 0, len(ids))
+	for _, modelID := range ids {
+		model := cp.Models[modelID]
+		model.ID = modelID
+		models = append(models, model)
+	}
+	return opencodecompat.ProviderSpec{
+		ID:         id,
+		Name:       resolved.Name,
+		Protocol:   resolved.Protocol,
+		BaseURL:    resolved.BaseURL,
+		EnvVars:    resolved.EnvVars,
+		Auth:       resolved.Auth,
+		Headers:    resolved.Headers,
+		Models:     models,
+		ModelCount: len(models),
+		NPM:        resolved.NPM,
+		Doc:        resolved.Doc,
+		Source:     "catalog",
+	}, true
+}
 
 // OpenCodeImportResult is what one read-only OpenCode import registered.
 type OpenCodeImportResult struct {
@@ -47,36 +164,50 @@ func ImportOpenCodeProviders(opts opencodecompat.ImportOptions) (OpenCodeImportR
 			result.Skipped = append(result.Skipped, spec.ID)
 			continue
 		}
-		models := agentOpenCodeModels(spec.Models)
-		if len(models) == 0 {
+		dyn, err := openCodeDynamicSpec(spec)
+		if errors.Is(err, errOpenCodeNoAgentModels) {
 			result.Skipped = append(result.Skipped, spec.ID)
 			continue
 		}
-		spec.Models = models
-		aiModels, err := spec.AIModels()
 		if err != nil {
 			result.Failed = append(result.Failed, fmt.Sprintf("%s: %v", spec.ID, err))
 			continue
 		}
-		err = RegisterDynamic(DynamicSpec{
-			ID:       spec.ID,
-			Name:     spec.Name,
-			Protocol: spec.Protocol.SDKAPI(),
-			BaseURL:  spec.BaseURL,
-			APIKey:   openCodeAPIKey(spec.Auth),
-			EnvVars:  spec.EnvVars,
-			Headers:  openCodeHeaders(spec.ID, spec.Headers),
-			Models:   aiModels,
-			Compat:   openCodeCompat(spec.Protocol),
-			Order:    200,
-		})
-		if err != nil {
+		if err := RegisterDynamic(dyn); err != nil {
 			result.Failed = append(result.Failed, fmt.Sprintf("%s: %v", spec.ID, err))
 			continue
 		}
 		result.Registered = append(result.Registered, ProviderID(spec.ID))
 	}
 	return result, nil
+}
+
+var errOpenCodeNoAgentModels = errors.New("opencode: provider has no agent-usable models")
+
+// openCodeDynamicSpec converts one import plan row into the runtime
+// registration handed to RegisterDynamic.
+func openCodeDynamicSpec(spec opencodecompat.ProviderSpec) (DynamicSpec, error) {
+	models := agentOpenCodeModels(spec.Models)
+	if len(models) == 0 {
+		return DynamicSpec{}, errOpenCodeNoAgentModels
+	}
+	spec.Models = models
+	aiModels, err := spec.AIModels()
+	if err != nil {
+		return DynamicSpec{}, err
+	}
+	return DynamicSpec{
+		ID:       spec.ID,
+		Name:     spec.Name,
+		Protocol: spec.Protocol.SDKAPI(),
+		BaseURL:  spec.BaseURL,
+		APIKey:   openCodeAPIKey(spec.Auth),
+		EnvVars:  spec.EnvVars,
+		Headers:  openCodeHeaders(spec.ID, spec.Headers),
+		Models:   aiModels,
+		Compat:   openCodeCompat(spec.Protocol),
+		Order:    200,
+	}, nil
 }
 
 func openCodeAPIKey(auth opencodecompat.Auth) string {

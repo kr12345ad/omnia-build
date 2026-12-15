@@ -133,6 +133,26 @@ func NewModelPicker(choices []ModelChoice, providers []ProviderEntry, cb ModelPi
 	return m
 }
 
+// FocusProvider switches to the Providers tab and selects providerID when it
+// is present, clearing any search query and credential form state.
+func (m *ModelPicker) FocusProvider(providerID string) {
+	m.activeTab = 1
+	m.query = m.query[:0]
+	m.scrollTop = 0
+	m.statusText = ""
+	m.statusErr = false
+	m.credForm = credFormState{}
+	m.rebuildProviderRows()
+	m.selected = 0
+	for i, row := range m.providerRows {
+		if !row.isAuth && row.provider.ID == providerID {
+			m.selected = i
+			break
+		}
+	}
+	m.Invalidate()
+}
+
 // Reload updates models and provider statuses in place (e.g. after a connect,
 // OAuth login, refresh, or disconnect finishes asynchronously).
 func (m *ModelPicker) Reload(choices []ModelChoice, providers []ProviderEntry) {

@@ -109,12 +109,15 @@ func ResolveProvider(ctx context.Context, store *Store) (ResolvedProvider, bool)
 		return ResolvedProvider{}, false
 	}
 	if current := store.CurrentModel(); current != nil {
+		EnsureProvider(current.Provider)
 		if p, err := GetProvider(ctx, current.Provider, current.AuthMethod); err == nil {
 			return ResolvedProvider{Provider: p, ModelID: current.ModelID, AuthMethod: current.AuthMethod}, true
 		}
 	}
 	for provider, conn := range store.Connections() {
-		if p, err := GetProvider(ctx, ProviderID(provider), conn.AuthMethod); err == nil {
+		pid := ProviderID(provider)
+		EnsureProvider(pid)
+		if p, err := GetProvider(ctx, pid, conn.AuthMethod); err == nil {
 			return ResolvedProvider{Provider: p, AuthMethod: conn.AuthMethod}, true
 		}
 	}

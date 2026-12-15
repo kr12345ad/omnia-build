@@ -72,6 +72,18 @@ func TestImportOpenCodeProviders(t *testing.T) {
 	}
 }
 
+func TestEnsureOpenCodeProviders(t *testing.T) {
+	EnsureOpenCodeProviders()
+	for _, id := range []ProviderID{"opencode-go", "opencode"} {
+		if _, ok := GetMeta(id, AuthAPIKey); !ok {
+			t.Fatalf("%s was not registered by EnsureOpenCodeProviders", id)
+		}
+		if !IsProvider(id) {
+			t.Fatalf("%s missing from provider display registry", id)
+		}
+	}
+}
+
 func TestOpenCodeHeaders(t *testing.T) {
 	headers := openCodeHeaders("opencode-go", map[string]string{"X-Test": "yes"})
 	if headers["X-Test"] != "yes" {

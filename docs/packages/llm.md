@@ -90,6 +90,12 @@ OpenCode's Go gateway additionally requires `x-opencode-session` and
 adds them for the `opencode` and `opencode-go` rows; the session ID is stable
 for the process so prompt-cache routing can reuse it.
 
+`EnsureOpenCodeProviders` lazily registers the hosted `opencode` and
+`opencode-go` gateways from the embedded catalog so `/providers`, `/models` and
+non-interactive provider resolution expose them without running an import.
+It runs on demand rather than at package init so CLI startup does not parse the
+whole models.dev catalog; `/providers import` adds the remaining providers.
+
 ## Internals
 
 One file per subject:

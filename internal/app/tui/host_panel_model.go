@@ -98,6 +98,7 @@ func (h *Host) resolveInitialModel(store *llm.Store) {
 }
 
 func (h *Host) buildModelPickerData() ([]overlay.ModelChoice, []overlay.ProviderEntry) {
+	llm.EnsureOpenCodeProviders()
 	byProvider := h.store.CachedModelsByProvider()
 	var choices []overlay.ModelChoice
 	for cacheKey, models := range byProvider {
@@ -190,6 +191,10 @@ func (h *Host) buildModelPickerData() ([]overlay.ModelChoice, []overlay.Provider
 		if ci != cj {
 			return ci
 		}
+		pi, pj := providerRowPriority(providers[i].ID), providerRowPriority(providers[j].ID)
+		if pi != pj {
+			return pi < pj
+		}
 		return providers[i].Name < providers[j].Name
 	})
 	return choices, providers
@@ -204,7 +209,12 @@ func providerEntryConnected(p overlay.ProviderEntry) bool {
 	return false
 }
 
-func (h *Host) openModelPicker() {
+func (h *Host) openModelPicker() { h.openModelPickerFocused("") }
+
+// openModelPickerFocused opens the Models & Providers overlay and, when
+// focusProvider is set, jumps straight to that provider row on the Providers
+// tab so Enter can connect or open its credential form.
+func (h *Host) openModelPickerFocused(focusProvider llm.ProviderID) {
 	if h.store == nil {
 		h.addNotice(chat.NoticeWarning, "Model store unavailable.")
 		return
@@ -320,6 +330,9 @@ func (h *Host) openModelPicker() {
 		},
 		OnCancel: h.dismissOverlay,
 	})
+	if focusProvider != "" {
+		picker.FocusProvider(string(focusProvider))
+	}
 
 	h.showWideCard(picker)
 }

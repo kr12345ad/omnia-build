@@ -300,6 +300,12 @@ func (p *ListPanel) HandleKey(k term.KeyEvent) tui.KeyResult {
 			} else {
 				p.switchTab((p.activeTab + 1) % len(p.opts.Tabs))
 			}
+		} else if p.opts.Shortcuts != nil {
+			// Terminals deliver Ctrl+I as the same byte as Tab. Panels without
+			// tabs use Tab as the Ctrl+I import shortcut advertised in hints.
+			if action, ok := p.opts.Shortcuts['i']; ok {
+				p.triggerShortcut('i', action)
+			}
 		}
 		return tui.KeyResult{Handled: true, Render: true}
 	case term.KeyLeft:
