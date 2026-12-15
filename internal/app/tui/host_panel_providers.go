@@ -8,6 +8,7 @@ import (
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/app/tui/overlay"
 	"github.com/genai-io/san/internal/llm"
+	"github.com/genai-io/san/internal/opencodecompat"
 )
 
 // /providers is a command-invoked index of every registered provider and its
@@ -58,8 +59,9 @@ func (h *Host) openProvidersPanel() {
 		ShowInlineDesc: true,
 		SearchHint:     "Filter providers...",
 		EmptyMessage:   "No matching providers",
-		Hints:          "↑/↓ navigate · Enter open Models · Ctrl+R refresh · Ctrl+D disconnect · Esc close",
+		Hints:          "↑/↓ navigate · Enter open Models · Ctrl+I import OpenCode · Ctrl+R refresh · Ctrl+D disconnect · Esc close",
 		Shortcuts: map[rune]string{
+			'i': "import",
 			'r': "refresh",
 			'd': "disconnect",
 		},
@@ -70,6 +72,25 @@ func (h *Host) openProvidersPanel() {
 			case "enter":
 				h.dismissOverlay()
 				h.openModelPicker()
+			case "import":
+				panel.SetStatus("Reading OpenCode providers…", false)
+				go func() {
+					result, err := llm.ImportOpenCodeProviders(opencodecompat.ImportOptions{WorkDir: h.cwd})
+					h.engine.Update(func() {
+						panel.Reload(h.buildProviderRows())
+						switch {
+						case err != nil:
+							panel.SetStatus("OpenCode import failed: "+err.Error(), true)
+						default:
+							panel.SetStatus(fmt.Sprintf(
+								"Imported %d provider(s) · %d already known · %d unsupported",
+								len(result.Registered), len(result.Skipped), len(result.Unsupported),
+							), false)
+						}
+						h.refreshStatus()
+						h.engine.RequestRender()
+					})
+				}()
 			case "refresh":
 				h.store.Reload()
 				panel.Reload(h.buildProviderRows())

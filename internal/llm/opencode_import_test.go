@@ -1,0 +1,82 @@
+package llm
+
+import (
+	"testing"
+
+	"github.com/genai-io/san/internal/opencodecompat"
+)
+
+func TestImportOpenCodeProviders(t *testing.T) {
+	catalog, err := opencodecompat.ParseCatalog([]byte(`{
+		"test-compat": {
+			"name": "Test Compat",
+			"npm": "@ai-sdk/openai-compatible",
+			"api": "https://compat.test/v1",
+			"env": ["TEST_COMPAT_KEY"],
+			"models": {
+				"tool-model": {
+					"name": "Tool Model",
+					"tool_call": true,
+					"limit": {"context": 128000, "output": 8192},
+					"modalities": {"input": ["text"], "output": ["text"]}
+				},
+				"embed-model": {
+					"name": "Embedding Model",
+					"tool_call": false,
+					"modalities": {"input": ["text"], "output": ["text"]}
+				}
+			}
+		},
+		"test-unsupported": {
+			"name": "Unsupported",
+			"npm": "not-a-known-provider",
+			"api": "https://unsupported.test/v1",
+			"models": {"m": {"tool_call": true}}
+		},
+		"deepseek": {
+			"name": "Built-in DeepSeek",
+			"npm": "@ai-sdk/openai-compatible",
+			"api": "https://api.deepseek.com",
+			"models": {"deepseek-chat": {"tool_call": true}}
+		}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { Unregister("test-compat", AuthAPIKey) })
+
+	result, err := ImportOpenCodeProviders(opencodecompat.ImportOptions{
+		Catalog:     catalog,
+		WorkDir:     t.TempDir(),
+		HomeDir:     t.TempDir(),
+		AuthContent: `{"test-compat":{"type":"api","key":"secret"}}`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Registered) != 1 || result.Registered[0] != "test-compat" {
+		t.Fatalf("registered = %v, want test-compat", result.Registered)
+	}
+	if !contains(result.Skipped, "deepseek") {
+		t.Fatalf("skipped = %v, want built-in deepseek skipped", result.Skipped)
+	}
+	if !contains(result.Unsupported, "test-unsupported") {
+		t.Fatalf("unsupported = %v, want test-unsupported", result.Unsupported)
+	}
+	meta, ok := GetMeta("test-compat", AuthAPIKey)
+	if !ok {
+		t.Fatal("test-compat was not registered")
+	}
+	if !IsReady(meta) {
+		t.Fatal("imported API key should make the provider ready")
+	}
+}
+
+func contains(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
