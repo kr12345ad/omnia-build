@@ -117,6 +117,7 @@ type Host struct {
 	compactCancel             context.CancelFunc
 	contextTokens             int
 	cost                      llm.CostTotal
+	activeRecipe              string
 	streaming                 bool
 	activeAssistant           *chat.AssistantMessage
 	lastFailedAssistant       *chat.AssistantMessage
@@ -853,6 +854,7 @@ func (h *Host) refreshStatusWithHint(hint string) {
 		Cost:                h.cost,
 		ShowBar:             h.showBar,
 		SubscriptionUsage:   h.subscriptionUsageLabel(),
+		ActiveRecipe:        h.activeRecipe,
 		AutopilotThinking:   h.autopilotDeciding,
 		JudgeApprovals:      h.judgeApprovals.Load(),
 		JudgeEscalations:    h.judgeEscalations.Load(),
