@@ -36,8 +36,9 @@ not by lower layers importing higher layers.
 
 ## Rules
 
-1. `cmd/san` selects the host. Command packages may import host packages and
-   services needed for CLI subcommands, but should not own long-running business logic.
+1. `cmd/omnia` (with the `cmd/san` compatibility wrapper) delegates to
+   `internal/app/entry`, which selects the host. Command packages may import host
+   packages and services needed for CLI subcommands, but should not own long-running business logic.
 2. Host packages may import feature packages for composition. Expose small
    runtime interfaces instead of coupling hosts to one another. In particular, ACP
    must not import the CLI print host or TUI.

@@ -1,4 +1,4 @@
-package main
+package entry
 
 import (
 	"fmt"
@@ -33,10 +33,10 @@ branches with --full-tree).
 When session-id is omitted, exports the most recent non-empty session.
 
 Examples:
-  san export
-  san export -o transcript.html
-  san export --format jsonl -o branch.jsonl
-  san export --format jsonl --full-tree <session-id>`,
+  omnia export
+  omnia export -o transcript.html
+  omnia export --format jsonl -o branch.jsonl
+  omnia export --format jsonl --full-tree <session-id>`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cwd, err := os.Getwd()

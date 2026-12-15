@@ -54,10 +54,10 @@ jobs:
             echo "::notice:: tag $TAG already exists — skipping"
             exit 0
           fi
-          # Belt-and-braces: the tag must match the version in main.go.
-          VERSION=$(grep -oE 'var version = "[^"]+"' cmd/san/main.go | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          # Belt-and-braces: the tag must match the version in the entrypoint.
+          VERSION=$(grep -oE 'var version = "[^"]+"' internal/app/entry/main.go | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
           if [[ "v$VERSION" != "$TAG" ]]; then
-            echo "::error:: cmd/san/main.go version (v$VERSION) does not match tag ($TAG)"
+            echo "::error:: internal/app/entry/main.go version (v$VERSION) does not match tag ($TAG)"
             exit 1
           fi
           git tag "$TAG" "$MERGE_SHA"

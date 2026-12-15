@@ -1,10 +1,11 @@
-BINARY := san
+BINARY := omnia
 BINDIR := bin
-SRCDIR := ./cmd/san
+SRCDIR := ./cmd/omnia
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 BUILDTIME := $(shell date -u +%Y-%m-%d)
 COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
-LDFLAGS := -ldflags "-s -w -X main.version=$(VERSION) -X main.buildTime=$(BUILDTIME) -X main.commit=$(COMMIT)"
+ENTRY := github.com/genai-io/san/internal/app/entry
+LDFLAGS := -ldflags "-s -w -X $(ENTRY).version=$(VERSION) -X $(ENTRY).buildTime=$(BUILDTIME) -X $(ENTRY).commit=$(COMMIT)"
 
 # Disable cgo so binaries are statically linked, with no glibc version
 # dependency that would break on older distros.

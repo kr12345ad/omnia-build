@@ -2,7 +2,7 @@
 
 ## Overview
 
-`cmd/san` dispatches interactive sessions to `tui.Run` and print mode to `cli.Print`. `san acp` starts the independent `acp.Run` host and reserves stdout for protocol frames; it does not start either terminal host.
+`cmd/omnia` (and the `cmd/san` compatibility wrapper) dispatches through `internal/app/entry` to `tui.Run` for interactive sessions and `cli.Print` for print mode. `san acp` starts the independent `acp.Run` host and reserves stdout for protocol frames; it does not start either terminal host.
 
 | Flag | Behavior |
 |------|----------|

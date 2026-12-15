@@ -1,4 +1,4 @@
-package main
+package entry
 
 import (
 	"context"
@@ -79,7 +79,7 @@ var pluginListCmd = &cobra.Command{
 		if len(plugins) == 0 {
 			fmt.Println("No plugins installed.")
 			fmt.Println("\nInstall a plugin with:")
-			fmt.Println("  san plugin install <plugin>@<marketplace>")
+			fmt.Println("  omnia plugin install <plugin>@<marketplace>")
 			return nil
 		}
 
@@ -147,8 +147,8 @@ var pluginInstallCmd = &cobra.Command{
 	Long: `Install a plugin from a marketplace.
 
 Examples:
-  san plugin install git@my-plugins
-  san plugin install deployment-tools@enterprise-plugins --scope project`,
+  omnia plugin install git@my-plugins
+  omnia plugin install deployment-tools@enterprise-plugins --scope project`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()

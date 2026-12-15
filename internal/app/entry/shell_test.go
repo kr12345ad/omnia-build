@@ -1,4 +1,4 @@
-package main
+package entry
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 func TestShellWarningDispatch(t *testing.T) {
 	if args := os.Getenv("SAN_TEST_STARTUP_ARGS"); args != "" {
 		rootCmd.SetArgs(strings.Fields(args))
-		main()
+		Main()
 		return
 	}
 	if runtime.GOOS == "windows" {

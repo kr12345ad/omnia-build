@@ -31,7 +31,7 @@
 
 [Features](docs/features.md) · [Architecture](docs/concepts/architecture.md)
 
-<sub>*Omnia Build is the open-source coding-agent fork built on San's runtime. San's three-step loop (reason → act → observe) stays underneath; the product, recipes, providers, and efficiency engines are Omnia Build. The command stays `san` while the binary rename lands.*</sub>
+<sub>*Omnia Build is the open-source coding-agent fork built on San's runtime. San's three-step loop (reason → act → observe) stays underneath; the product, recipes, providers, and efficiency engines are Omnia Build. The command is `omnia`; a `san` compatibility wrapper remains for existing scripts.*</sub>
 
 ## Installation
 
@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/genai-io/san/main/install.sh | bash
 **Go Install (requires Go 1.26.9+)**
 
 ```bash
-go install github.com/genai-io/san/cmd/san@latest
+go install github.com/genai-io/san/cmd/omnia@latest
 ```
 
 **Build from Source**
@@ -77,31 +77,31 @@ go install github.com/genai-io/san/cmd/san@latest
 ```bash
 git clone https://github.com/genai-io/san.git
 cd san
-go build -o san ./cmd/san
-mkdir -p ~/.local/bin && mv san ~/.local/bin/
+go build -o omnia ./cmd/omnia
+mkdir -p ~/.local/bin && mv omnia ~/.local/bin/
 ```
 
 **Updates**
 
 - **Automatic:** new releases install in the background; the status line prompts you to restart.
-- **Manual:** run `san update`, or `brew update && brew upgrade genai-io/san/san` for Homebrew installations. The Homebrew formula syncs daily, so newly published releases may take time to appear.
+- **Manual:** run `omnia update`, or `brew update && brew upgrade genai-io/san/san` for Homebrew installations. The Homebrew formula syncs daily, so newly published releases may take time to appear.
 - **Disable automatic updates:** use `/settings` › General or set `SAN_DISABLE_AUTOUPDATE=1`.
 
 </details>
 
 ## Usage
 
-Run `san`, then choose a model and add its API key when prompted.
+Run `omnia`, then choose a model and add its API key when prompted.
 
 ```bash
-san                          # interactive
-san "explain this function"  # one-shot
-san -p "do something"        # print mode (no TUI), pipe-friendly
-san --continue               # resume the latest session
-san --resume                 # pick a past session to resume
+omnia                          # interactive
+omnia "explain this function"  # one-shot
+omnia -p "do something"        # print mode (no TUI), pipe-friendly
+omnia --continue               # resume the latest session
+omnia --resume                 # pick a past session to resume
 ```
 
-Use `san --help` for CLI options and `/help` for interactive commands.
+Use `omnia --help` for CLI options and `/help` for interactive commands.
 
 ## Benchmark: San vs Claude Code
 

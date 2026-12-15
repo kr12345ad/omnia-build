@@ -1,4 +1,4 @@
-package main
+package entry
 
 import (
 	"encoding/json"
@@ -56,18 +56,18 @@ var mcpAddCmd = &cobra.Command{
 	Long: `Add an MCP server configuration.
 
 For STDIO transport (default):
-  san mcp add <name> -- <command> [args...]
+  omnia mcp add <name> -- <command> [args...]
 
 For HTTP transport:
-  san mcp add --transport http <name> <url>
+  omnia mcp add --transport http <name> <url>
 
 For SSE transport:
-  san mcp add --transport sse <name> <url>
+  omnia mcp add --transport sse <name> <url>
 
 Examples:
-  san mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem .
-  san mcp add github --transport http https://api.github.com/mcp
-  san mcp add sentry --transport sse https://mcp.sentry.dev/mcp`,
+  omnia mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem .
+  omnia mcp add github --transport http https://api.github.com/mcp
+  omnia mcp add sentry --transport sse https://mcp.sentry.dev/mcp`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := args[0]
@@ -86,7 +86,7 @@ Examples:
 				}
 			}
 			if dashIdx == -1 || dashIdx >= len(os.Args)-1 {
-				return fmt.Errorf("STDIO transport requires: san mcp add <name> -- <command> [args...]")
+				return fmt.Errorf("STDIO transport requires: omnia mcp add <name> -- <command> [args...]")
 			}
 
 			cmdArgs := os.Args[dashIdx+1:]
@@ -97,7 +97,7 @@ Examples:
 
 		case mcp.TransportHTTP, mcp.TransportSSE:
 			if len(args) < 2 {
-				return fmt.Errorf("%s transport requires a URL: san mcp add --transport %s <name> <url>", mcpTransport, mcpTransport)
+				return fmt.Errorf("%s transport requires a URL: omnia mcp add --transport %s <name> <url>", mcpTransport, mcpTransport)
 			}
 			config.URL = args[1]
 			config.Headers = mcp.ParseKeyValues(mcpHeaders, ":")
@@ -128,7 +128,7 @@ var mcpAddJSONCmd = &cobra.Command{
 	Long: `Add an MCP server using a JSON configuration.
 
 Example:
-  san mcp add-json filesystem '{"command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","."]}'`,
+  omnia mcp add-json filesystem '{"command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","."]}'`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := args[0]
@@ -202,8 +202,8 @@ var mcpListCmd = &cobra.Command{
 		if len(configs) == 0 {
 			fmt.Println("No MCP servers configured.")
 			fmt.Println("\nAdd a server with:")
-			fmt.Println("  san mcp add <name> -- <command> [args...]")
-			fmt.Println("  san mcp add --transport http <name> <url>")
+			fmt.Println("  omnia mcp add <name> -- <command> [args...]")
+			fmt.Println("  omnia mcp add --transport http <name> <url>")
 			return nil
 		}
 

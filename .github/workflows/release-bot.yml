@@ -7,7 +7,7 @@ name: Release Bot
 # https://github.com/genai-io/san/pull/377 — a `release/vX.Y.Z` branch
 # targeting `main` with two changed files:
 #   - CHANGELOG.md      (new version section)
-#   - cmd/san/main.go   (version string bumped)
+#   - internal/app/entry/main.go   (version string bumped)
 #
 # After the PR is merged, .github/workflows/release-tag.yml pushes the
 # vX.Y.Z tag and dispatches .github/workflows/release.yml to build and

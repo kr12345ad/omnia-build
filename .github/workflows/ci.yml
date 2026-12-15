@@ -71,11 +71,11 @@ jobs:
           go-version: '1.27.5'
           cache: true
       - name: Build
-        run: go build ./cmd/san/
-      - name: Test cmd/san and the shell layer (process, hooks, shell tool) — integration tests are Unix-only
-        run: go test -count=1 ./cmd/san/... ./internal/infra/proc/... ./internal/hook/... ./internal/tool/fs/...
+        run: go build ./cmd/omnia/
+      - name: Test entrypoint and the shell layer (process, hooks, shell tool) — integration tests are Unix-only
+        run: go test -count=1 ./cmd/omnia/... ./internal/app/entry/... ./internal/infra/proc/... ./internal/hook/... ./internal/tool/fs/...
       - name: ACP native pipe cancellation and framing (race, repeated)
-        run: go test -race -count=10 -timeout=3m -run '^TestACPStdio' ./cmd/san/
+        run: go test -race -count=10 -timeout=3m -run '^TestACPStdio' ./internal/app/entry/
       - name: Test PowerShell permission classification
         run: go test -count=1 -run 'PowerShell|BareShell' ./internal/setting/ ./internal/subagent/
       - name: Test PowerShell under both pwsh and Windows PowerShell 5.1
@@ -88,7 +88,7 @@ jobs:
         run: go test -count=1 -v -run 'TestShellToolFollowsSANShell|TestBuiltinToolsAllRegistered' ./internal/tool/
       - name: Smoke test — zip package
         run: |
-          go build -o san.exe ./cmd/san/
-          Compress-Archive -Path san.exe -DestinationPath san_windows_amd64.zip -Force
-          Expand-Archive -Path san_windows_amd64.zip -DestinationPath extracted -Force
-          .\extracted\san.exe version
+          go build -o omnia.exe ./cmd/omnia/
+          Compress-Archive -Path omnia.exe -DestinationPath omnia_windows_amd64.zip -Force
+          Expand-Archive -Path omnia_windows_amd64.zip -DestinationPath extracted -Force
+          .\extracted\omnia.exe version

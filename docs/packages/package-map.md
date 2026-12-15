@@ -9,7 +9,8 @@ the assignment changes.
 
 | Path | Layer | Responsibility |
 | --- | --- | --- |
-| `cmd/san` | `cmd` | Main CLI binary. Parses flags and dispatches to the interactive, print or protocol host. |
+| `cmd/omnia` | `cmd` | Main Omnia Build CLI binary (`omnia`). Thin entrypoint around `internal/app/entry`. |
+| `cmd/san` | `cmd` | Compatibility alias binary (`san`). Thin entrypoint around `internal/app/entry`. |
 
 ## Application Shell
 
@@ -29,7 +30,8 @@ the assignment changes.
 | `internal/app/ext` | `app` | Exposes plugin-provided extensions to hosts. |
 | `internal/app/inspector` | `app` | Transcript inspector server, replay, stream, embedded UI. |
 | `internal/app/hook` | `app` | Binds hooks to sessions. |
-| `internal/app/cli` | `app` | `cli.Print` and `cli.RunAgent` execute one-shot runs. CLI and ACP share provider/model selection in `internal/llm`; `cmd/san` emits startup diagnostics. |
+| `internal/app/cli` | `app` | `cli.Print` and `cli.RunAgent` execute one-shot runs. CLI and ACP share provider/model selection in `internal/llm`; `internal/app/entry` emits startup diagnostics. |
+| `internal/app/entry` | `app` | Shared Cobra command tree, flags, subcommands and host dispatch for `cmd/omnia` and the `cmd/san` compatibility wrapper. |
 
 ## Core Contracts
 

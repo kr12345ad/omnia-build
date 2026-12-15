@@ -1,4 +1,4 @@
-package main
+package entry
 
 import (
 	"context"
@@ -76,7 +76,7 @@ in your default browser. Use --no-open to skip the browser launch and
 			_ = srv.Shutdown(shutCtx)
 		}()
 
-		fmt.Printf("san inspector: serving %s\n  project: %s\n", url, projectDir)
+		fmt.Printf("omnia inspector: serving %s\n  project: %s\n", url, projectDir)
 		if !inspectorNoOpen {
 			_ = proc.OpenURL(url)
 		}

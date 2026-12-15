@@ -1,4 +1,4 @@
-package main
+package entry
 
 import (
 	"github.com/spf13/cobra"
@@ -29,7 +29,7 @@ var agentRunCmd = &cobra.Command{
 	Long: `Run an agent in headless mode without TUI.
 
 Example:
-  san agent run --prompt "find main.go"`,
+  omnia agent run --prompt "find main.go"`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := agentRunOpts.Validate(); err != nil {
 			return err

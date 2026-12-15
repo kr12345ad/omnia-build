@@ -25,7 +25,7 @@ import (
 func buildBinary(t *testing.T) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "san-test")
-	cmd := exec.Command("go", "build", "-o", bin, "./cmd/san")
+	cmd := exec.Command("go", "build", "-o", bin, "./cmd/omnia")
 	// Match the release/CI prebuild, even when the parent coverage test enables CGO.
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	cmd.Dir = projectRoot(t)
@@ -142,7 +142,7 @@ func TestHelpCommand(t *testing.T) {
 	}
 
 	output := string(out)
-	for _, expected := range []string{"-p", `| san -p ""`, "Ctrl+T       Cycle thinking effort", "Alt+T        Toggle task list display", "--continue", "--resume", "san -r <session-id>", "--plugin-dir", "--persona", "version"} {
+	for _, expected := range []string{"-p", `| omnia -p ""`, "Ctrl+T       Cycle thinking effort", "Alt+T        Toggle task list display", "--continue", "--resume", "omnia -r <session-id>", "--plugin-dir", "--persona", "version"} {
 		if !strings.Contains(output, expected) {
 			t.Errorf("help output missing %q\nfull output:\n%s", expected, output)
 		}
