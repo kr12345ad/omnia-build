@@ -104,6 +104,7 @@ type Host struct {
 	reminders      *reminder.Queue
 	recipes        *recipe.Store
 	recipeBindings *recipe.BindingStore
+	agentExecutor  *subagent.Executor
 	fileCache      *filecache.Cache
 	fileViews      *fs.FileViews
 

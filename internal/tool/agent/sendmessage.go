@@ -262,6 +262,13 @@ func terminalMessageReason(to string, status task.TaskStatus) string {
 // input, mirroring the <task-notification> convention. The body keeps its
 // newlines (tool.EscapeXMLText only neutralizes &, <, >), so multi-line
 // messages read naturally in the recipient's context.
+// WrapAgentMessage wraps a message in the model-visible agent-message
+// envelope. Exported for hosts that deliver a user-authored prompt to a
+// running subagent through the mail broker.
+func WrapAgentMessage(from, subject, text string) string {
+	return wrapAgentMessage(from, subject, text)
+}
+
 func wrapAgentMessage(from, subject, text string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<agent-message from=\"%s\" subject=\"%s\">\n", html.EscapeString(from), html.EscapeString(subject))

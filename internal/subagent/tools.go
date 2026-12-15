@@ -27,7 +27,7 @@ func (e *Executor) parentCeiling() []string {
 func within(names []string, name string) bool { return names == nil || slices.Contains(names, name) }
 
 // workerSchemas is shared by preparation and every attempt (initial, fallback or continuation).
-func (e *Executor) workerSchemas(config *AgentConfig, mode PermissionMode, ceiling []string) []core.ToolSchema {
+func (e *Executor) workerSchemas(config *AgentConfig, mode PermissionMode, ceiling []string, depth int) []core.ToolSchema {
 	var mcp func() []core.ToolSchema
 	if e.mcpServers != nil {
 		mcp = e.mcpServers.ToolSchemas
@@ -36,7 +36,15 @@ func (e *Executor) workerSchemas(config *AgentConfig, mode PermissionMode, ceili
 	schemas := filterSchemasForPermission(set.Tools(), mode, config.AllowTools, e.interactions != nil || e.permissionResolver != nil)
 	parent := e.parentCeiling()
 	return slices.DeleteFunc(schemas, func(s core.ToolSchema) bool {
-		return tool.IsParentOnlyTool(s.Name) || !within(ceiling, s.Name) || !within(parent, s.Name)
+		if tool.IsParentOnlyTool(s.Name) || !within(ceiling, s.Name) || !within(parent, s.Name) {
+			return true
+		}
+		// Nested delegation is allowed below the tree depth limit; at the
+		// limit Agent/AgentStop disappear from the worker's tool schemas.
+		if depth >= tool.MaxSubagentDepth && (s.Name == tool.ToolAgent || s.Name == tool.ToolAgentStop) {
+			return true
+		}
+		return false
 	})
 }
 
@@ -70,7 +78,7 @@ func (e *Executor) selectTools(req tool.AgentExecRequest) (*toolSelection, error
 	if pinned && previous.mode != mode {
 		return nil, fmt.Errorf("worker permission mode changed after policy was pinned")
 	}
-	schemas := e.workerSchemas(config, mode, original)
+	schemas := e.workerSchemas(config, mode, original, req.Depth)
 	// A pinned policy already validated the requested names. Re-intersect at
 	// launch: a denied or subsequently revoked tool must stay absent, not turn
 	// a valid worker into an invalid request.

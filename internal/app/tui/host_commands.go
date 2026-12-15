@@ -301,6 +301,10 @@ func (h *Host) handleSlashCommand(text string) bool {
 		h.openTaskViewer()
 		return true
 
+	case "subagents", "subagent":
+		h.handleSubagentsCommand(args)
+		return true
+
 	case "history":
 		h.openHistoryPanel()
 		return true
@@ -580,6 +584,7 @@ func (h *Host) openCommandPalette() {
 		{ID: "/autopilot", Name: "Autopilot", Meta: "/autopilot", Description: "Configure autopilot steers, continuations, and mission"},
 		{ID: "/skills", Name: "Skills", Meta: "/skills", Description: "Enable or disable installed skills"},
 		{ID: "/agents", Name: "Agents", Meta: "/agents", Description: "Enable or disable predefined subagents"},
+		{ID: "/subagents", Name: "Subagent Tree", Meta: "/subagents", Description: "View nested subagents as a tree; prompt or stop any subagent"},
 		{ID: "/tools", Name: "Tools", Meta: "/tools", Description: "Enable or disable built-in and MCP tools"},
 		{ID: "/persona", Name: "Persona", Meta: "/persona", Description: "Switch the active persona"},
 		{ID: "/mcp", Name: "MCP Servers", Meta: "/mcp", Description: "Connect, refresh, or disconnect MCP servers"},

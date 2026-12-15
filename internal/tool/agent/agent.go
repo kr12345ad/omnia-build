@@ -58,6 +58,10 @@ func (t *AgentTool) PreparePermission(ctx context.Context, params map[string]any
 	if err := validateAgentParams(params); err != nil {
 		return nil, err
 	}
+	depth, parentAgentTaskID := agentLaunchLineage(ctx)
+	if depth > tool.MaxSubagentDepth {
+		return nil, fmt.Errorf("subagent nesting limit reached (max depth %d)", tool.MaxSubagentDepth)
+	}
 
 	allowTools, denyTools, err := parseAgentTools(params)
 	if err != nil {
@@ -74,7 +78,7 @@ func (t *AgentTool) PreparePermission(ctx context.Context, params map[string]any
 		runBackground = true
 	}
 
-	config, err := t.approvalConfig(agentName, allowTools, denyTools, resume, params)
+	config, err := t.approvalConfig(agentName, allowTools, denyTools, resume, params, depth, parentAgentTaskID)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +122,7 @@ func (t *AgentTool) PreparePermission(ctx context.Context, params map[string]any
 
 // approvalConfig shows the original policy on continuation. For a new worker,
 // execution must receive the same policy the user was asked to approve.
-func (t *AgentTool) approvalConfig(name string, allowTools, denyTools []string, resume continuationApproval, params map[string]any) (tool.AgentConfigInfo, error) {
+func (t *AgentTool) approvalConfig(name string, allowTools, denyTools []string, resume continuationApproval, params map[string]any, depth int, parentAgentTaskID string) (tool.AgentConfigInfo, error) {
 	policy, ok := t.executor.(interface {
 		ContinuationConfig(string) (tool.AgentConfigInfo, error)
 		PrepareAgentTools(tool.AgentExecRequest) ([]string, any, error)
@@ -133,7 +137,7 @@ func (t *AgentTool) approvalConfig(name string, allowTools, denyTools []string, 
 	if !ok {
 		return info, fmt.Errorf("unknown or disabled agent: %s", name)
 	}
-	names, pinned, err := policy.PrepareAgentTools(tool.AgentExecRequest{Agent: name, AllowTools: allowTools, DenyTools: denyTools, ResolvedAgentConfig: definition})
+	names, pinned, err := policy.PrepareAgentTools(tool.AgentExecRequest{Agent: name, AllowTools: allowTools, DenyTools: denyTools, ResolvedAgentConfig: definition, Depth: depth, ParentAgentTaskID: parentAgentTaskID})
 	if err == nil {
 		info.Tools = names
 		params["_resolvedAgentConfig"] = pinned
@@ -164,9 +168,9 @@ func (t *AgentTool) Execute(ctx context.Context, params map[string]any, cwd stri
 	return t.execute(ctx, params, cwd)
 }
 
-// execute is the internal implementation. Subagents cannot reach this: the
-// Agent tool is parent-only (excluded from every subagent's tool set), which
-// is what keeps the model flat — main spawns workers, workers do not.
+// execute is the internal implementation shared by main and nested
+// subagents. Depth is derived from the caller's lineage and capped at
+// tool.MaxSubagentDepth; at the limit the tool is removed and denied.
 func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd string) toolresult.ToolResult {
 	start := time.Now()
 
@@ -186,6 +190,10 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 	allowTools, denyTools, err := parseAgentTools(params)
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
+	}
+	depth, parentAgentTaskID := agentLaunchLineage(ctx)
+	if depth > tool.MaxSubagentDepth {
+		return toolresult.NewErrorResult(t.Name(), fmt.Sprintf("subagent nesting limit reached (max depth %d)", tool.MaxSubagentDepth))
 	}
 
 	var onActivity tool.ActivityFunc
@@ -210,6 +218,8 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 		AllowTools:          allowTools,
 		DenyTools:           denyTools,
 		ParentToolCallID:    core.ToolCallIDFromContext(ctx),
+		ParentAgentTaskID:   parentAgentTaskID,
+		Depth:               depth,
 		Agent:               agentName,
 		ResolvedAgentConfig: resolvedAgentConfig,
 		Prompt:              prompt,
@@ -300,6 +310,16 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 			Duration: duration,
 		},
 	}
+}
+
+// agentLaunchLineage computes the new agent's depth and parent task ID from
+// the caller's lineage. Main launches depth 1; a nested worker's child gets
+// depth+1 and links to the worker's task ID.
+func agentLaunchLineage(ctx context.Context) (depth int, parentAgentTaskID string) {
+	if lineage, ok := tool.AgentLineageFromContext(ctx); ok {
+		return lineage.Depth + 1, lineage.TaskID
+	}
+	return 1, ""
 }
 
 func displayAgentLabel(name string) string {

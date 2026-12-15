@@ -21,6 +21,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/skills` | Manage skill states |
 | `/agents` | Manage agents |
 | `/tasks` | Inspect background tasks, review approvals and stop a task |
+| `/subagents` | View subagents as a live tree; Enter inspects, Ctrl+P prompts, Ctrl+X stops; `/subagents prompt <task-id> <message>` and `/subagents stop <task-id>` work directly |
 | `/context` | Show what is filling the context window; `/context cache` shows prefix-cache telemetry; `/context limit <window> <output>` \| `reset` overrides it |
 | `/compact` | Compress conversation history |
 | `/btw <question>` | Ask a side question, even mid-turn, without adding it to the conversation |

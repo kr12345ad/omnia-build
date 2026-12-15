@@ -671,9 +671,9 @@ func TestAcceptEditsModeFiltersApprovalOnlyToolSchemas(t *testing.T) {
 		{Name: "Agent"},
 	}
 
-	// Bash stays visible (read-only invocations auto-permit). Agent never
-	// reaches this filter for workers — it is parent-only at the tool.Set
-	// level.
+	// Bash stays visible (read-only invocations auto-permit). Agent is
+	// omitted in non-interactive accept-edits mode because spawning would
+	// require approval; interactive workers keep it as a promptable schema.
 	got := filterSchemasForPermission(schemas, PermissionAcceptEdits, nil, false)
 	want := []core.ToolSchema{{Name: "Read"}, {Name: "Edit"}, {Name: "Write"}, {Name: "Bash"}}
 	if !slices.Equal(got, want) {
@@ -697,11 +697,15 @@ func TestBypassModeAllowsEverything(t *testing.T) {
 	if !allow {
 		t.Fatalf("bypass mode should allow destructive bash on a subpath: %s", reason)
 	}
-	// Parent-only tools stay denied even in bypass mode — the agent model
-	// is flat, and the gate backs up the schema-level exclusion.
+	// Nested delegation is allowed for workers below the tree depth limit;
+	// Cron remains parent-only even in bypass mode.
 	allow, _ = check(context.Background(), "Agent", map[string]any{})
+	if !allow {
+		t.Fatal("Agent should be available to a depth-1 worker in bypass mode")
+	}
+	allow, _ = check(context.Background(), "Cron", map[string]any{})
 	if allow {
-		t.Fatal("parent-only Agent should be denied for workers even in bypass mode")
+		t.Fatal("parent-only Cron should be denied for workers even in bypass mode")
 	}
 }
 
@@ -1053,8 +1057,8 @@ func formatToolActivity(toolName string, params map[string]any) string {
 // answer a peer — it only moves text between agents and never touches the
 // workspace. deny_tools still blocks it, and an explicit allow_tools list is
 // honored as written (leave SendMessage out to silence a worker). Spawning is
-// not gated here: the Agent tool is parent-only, so workers never see it — the
-// agent model is flat.
+// depth-limited in childPermission: Agent/AgentStop are available below
+// tool.MaxSubagentDepth and denied at the limit; Cron stays parent-only.
 func subagentPermissionFunc(mode PermissionMode, allowRules, denyRules ToolList) perm.PermissionFunc {
 	return subagentPermissionFuncWithPrompt(mode, allowRules, denyRules, nil)
 }

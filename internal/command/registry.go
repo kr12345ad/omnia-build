@@ -42,6 +42,7 @@ func builtinCommands() []Info {
 		{Name: "resume", Description: "Resume a previous session (opens session selector)", Group: "Session"},
 		{Name: "history", Description: "Browse session history and expand tool results", Group: "Session"},
 		{Name: "tasks", Description: "Inspect background tasks, review approvals and stop a task", Group: "Agents & automation"},
+		{Name: "subagents", Description: "View subagent tree; prompt or stop subagents (/subagents [prompt|stop])", Group: "Agents & automation"},
 		{Name: "help", Description: "Show available commands", Group: "Settings"},
 		{Name: "tools", Description: "Manage available tools (enable/disable)", Group: "Extensions"},
 		{Name: "skills", Description: "Manage skills (enable/disable/activate)", Group: "Extensions"},

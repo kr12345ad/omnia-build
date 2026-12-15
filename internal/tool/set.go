@@ -7,14 +7,13 @@ import (
 )
 
 // parentOnlyTools are tools that only the main conversation can use.
-// Subagents never get these regardless of their allow list. Agent is here
-// because the agent model is flat: only main spawns workers.
-// Cron is parent-only because scheduling creates state that outlives the
-// worker and belongs to the session owner.
+// Subagents never get these regardless of their allow list. Cron is
+// parent-only because scheduling creates state that outlives the worker and
+// belongs to the session owner. Agent and AgentStop are available to workers
+// below MaxSubagentDepth so subagents can form a tree; the executor narrows
+// them at the depth limit.
 var parentOnlyTools = map[string]bool{
-	ToolAgent:     true,
-	ToolAgentStop: true,
-	ToolCron:      true,
+	ToolCron: true,
 }
 
 // IsParentOnlyTool reports whether the tool is reserved for the main

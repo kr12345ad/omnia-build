@@ -2,6 +2,7 @@ package subagent
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
@@ -17,6 +18,7 @@ type childPermission struct {
 	source     func(context.Context) tool.AgentInteractionSource
 	parent     func(*session.Session, bool, tool.AgentInteractionSource) tool.Resolver
 	background bool
+	depth      int
 }
 
 func (p childPermission) CanApproveByHook(string, map[string]any) bool { return false }
@@ -27,6 +29,9 @@ func (p childPermission) Check(ctx context.Context, name string, input map[strin
 func (p childPermission) Resolve(ctx context.Context, name string, input map[string]any, forced bool, reason string) perm.Resolution {
 	if p.available != nil && !p.available(name) {
 		return perm.Resolution{Decision: "deny", By: "config", Reason: "tool outside worker ceiling: " + name}
+	}
+	if p.depth >= tool.MaxSubagentDepth && (name == tool.ToolAgent || name == tool.ToolAgentStop) {
+		return perm.Resolution{Decision: "deny", By: "config", Reason: fmt.Sprintf("subagent nesting limit reached (max depth %d)", tool.MaxSubagentDepth)}
 	}
 	// Local policy may narrow the owner, but never supplies an owner's authority.
 	var prompt perm.PermissionFunc

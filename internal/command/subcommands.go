@@ -70,6 +70,10 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "providers import", Description: "Register providers from OpenCode config and auth"},
 		{Name: "providers refresh", Description: "Reload provider connections and credential status"},
 	},
+	"subagents": {
+		{Name: "subagents prompt", Description: "Send a prompt to a subagent by task ID"},
+		{Name: "subagents stop", Description: "Stop a running or idle subagent by task ID"},
+	},
 	"recipe": {
 		{Name: "recipe auto", Description: "Configure automatic recipe capture (on|off|<prompts>)"},
 		{Name: "recipe new", Description: "Save the current workspace as a recipe"},

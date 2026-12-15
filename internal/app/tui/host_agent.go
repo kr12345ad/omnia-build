@@ -346,6 +346,7 @@ func (h *Host) reconfigureAgentTool() {
 		executor.SetParentTools(h.runtime.ParentToolSource(h.session, h.promptParams().ToolSchemas()))
 	}
 
+	h.agentExecutor = executor
 	adapter := subagent.NewExecutorAdapter(executor)
 	h.configureFlowScheduler(adapter)
 	type executorSetter interface{ SetExecutor(tool.AgentExecutor) }

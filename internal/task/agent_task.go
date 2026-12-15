@@ -13,9 +13,10 @@ import (
 // AgentTask represents a background agent task
 // It implements the BackgroundTask interface
 type AgentTask struct {
-	parentTaskID    string // scheduler that launched this task; fixed before registration
-	scheduler       bool   // coordinates child agent tasks instead of running a turn
-	parentSessionID string // fixed before registration
+	parentTaskID      string // scheduler that launched this task; fixed before registration
+	parentAgentTaskID string // spawning subagent task ID for the agent tree; fixed before registration
+	scheduler         bool   // coordinates child agent tasks instead of running a turn
+	parentSessionID   string // fixed before registration
 
 	ID          string     // Unique task ID
 	AgentName   string     // Exact optional agent name
@@ -428,11 +429,12 @@ func (t *AgentTask) GetStatus() TaskInfo {
 
 func (t *AgentTask) statusLocked() TaskInfo {
 	return TaskInfo{
-		Attempt:         t.attempt,
-		Attempts:        append([]AttemptInfo(nil), t.attempts...),
-		ParentTaskID:    t.parentTaskID,
-		Scheduler:       t.scheduler,
-		ParentSessionID: t.parentSessionID,
+		Attempt:           t.attempt,
+		Attempts:          append([]AttemptInfo(nil), t.attempts...),
+		ParentTaskID:      t.parentTaskID,
+		ParentAgentTaskID: t.parentAgentTaskID,
+		Scheduler:         t.scheduler,
+		ParentSessionID:   t.parentSessionID,
 
 		ID:               t.ID,
 		Type:             TaskTypeAgent,

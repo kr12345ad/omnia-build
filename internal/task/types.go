@@ -111,12 +111,13 @@ type AttemptInfo struct {
 }
 
 type TaskInfo struct {
-	ParentTaskID    string
-	Scheduler       bool // A Flow-style scheduler task; its children carry ParentTaskID.
-	Attempt         int
-	Attempts        []AttemptInfo
-	ParentSessionID string
-	OwnerAgentID    string // Empty identifies the main agent.
+	ParentTaskID      string
+	ParentAgentTaskID string // Spawning subagent task ID for the subagent tree.
+	Scheduler         bool   // A Flow-style scheduler task; its children carry ParentTaskID.
+	Attempt           int
+	Attempts          []AttemptInfo
+	ParentSessionID   string
+	OwnerAgentID      string // Empty identifies the main agent.
 
 	// Common fields
 	ID          string

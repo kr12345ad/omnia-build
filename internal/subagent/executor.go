@@ -252,11 +252,18 @@ func (e *Executor) Run(ctx context.Context, req tool.AgentExecRequest) (*AgentRe
 		}
 	}()
 	var worker *task.AgentTask
-	if req.Background && req.ParentTaskID != "" {
+	switch {
+	case req.Background && req.ParentTaskID != "":
 		worker = e.taskPool().CreateChildAgentTask(run.req.TaskID, req.ParentTaskID, run.cfg.config.Name, req.Description, ctx, cancel)
 		mirrorChildProgress(worker, run.cfg.config.Name, &run.req)
-	} else {
-		worker = e.taskPool().CreateForegroundAgentTask(run.req.TaskID, run.cfg.config.Name, req.Description, ctx, cancel)
+	case req.Background && req.ParentAgentTaskID != "":
+		worker = e.taskPool().CreateNestedAgentTask(run.req.TaskID, req.ParentAgentTaskID, run.cfg.config.Name, req.Description, ctx, cancel)
+	default:
+		if req.ParentAgentTaskID != "" {
+			worker = e.taskPool().CreateForegroundNestedAgentTask(run.req.TaskID, req.ParentAgentTaskID, run.cfg.config.Name, req.Description, ctx, cancel)
+		} else {
+			worker = e.taskPool().CreateForegroundAgentTask(run.req.TaskID, run.cfg.config.Name, req.Description, ctx, cancel)
+		}
 	}
 	worker.SetLaunchState(run.checkpoint)
 	worker.SetPermissionMode(string(run.cfg.permMode))
@@ -412,13 +419,24 @@ func (e *Executor) RunBackground(req tool.AgentExecRequest) (*task.AgentTask, er
 			cancel()
 			return nil, err
 		}
-		agentTask = e.taskPool().CreateAgentTask(
-			run.req.TaskID,
-			identity,
-			req.Description,
-			ctx,
-			cancel,
-		)
+		if req.ParentAgentTaskID != "" {
+			agentTask = e.taskPool().CreateNestedAgentTask(
+				run.req.TaskID,
+				req.ParentAgentTaskID,
+				identity,
+				req.Description,
+				ctx,
+				cancel,
+			)
+		} else {
+			agentTask = e.taskPool().CreateAgentTask(
+				run.req.TaskID,
+				identity,
+				req.Description,
+				ctx,
+				cancel,
+			)
+		}
 		agentTask.SetLaunchState(run.checkpoint)
 	}
 	agentTask.SetIdentity(identity, "")
@@ -489,6 +507,9 @@ func (e *Executor) RunBackground(req tool.AgentExecRequest) (*task.AgentTask, er
 }
 
 func (e *Executor) validateRequest(req tool.AgentExecRequest) error {
+	if req.Depth > tool.MaxSubagentDepth {
+		return fmt.Errorf("subagent nesting limit reached (max depth %d)", tool.MaxSubagentDepth)
+	}
 	if req.ResumeTaskID != "" && (req.AllowTools != nil || req.DenyTools != nil) {
 		return fmt.Errorf("cannot replace a continuing worker's pinned tools")
 	}
@@ -615,7 +636,7 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 		}
 	}
 
-	schemas := e.workerSchemas(rc.config, rc.permMode, rc.ceiling)
+	schemas := e.workerSchemas(rc.config, rc.permMode, rc.ceiling, run.req.Depth)
 	brief := rc.brief
 	brief.ToolConstraints = effectiveToolConstraints(rc.config, rc.permMode, schemas)
 	brief.ToolGuidance = fileReadToolGuidance(schemas, rc.permMode)
@@ -657,6 +678,14 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 		}),
 		tool.WithToolContext(func(ctx context.Context) context.Context {
 			ctx = task.WithRunSet(task.WithSessionID(ctx, run.parentID()), e.taskPool())
+			lineage := tool.AgentLineage{TaskID: run.req.TaskID, Depth: run.req.Depth}
+			if lineage.TaskID == "" {
+				lineage.TaskID = run.hookID
+			}
+			if run.recording != nil {
+				lineage.SessionID = run.recording.ID()
+			}
+			ctx = tool.WithAgentLineage(ctx, lineage)
 			if e.toolContext != nil {
 				ctx = e.toolContext(ctx, rc.config.SourceFile)
 			}
@@ -702,7 +731,7 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 	run.recorder = recorder
 	permissionGate := tool.HookedPermission(run.hooks, childPermission{available: func(name string) bool {
 		return slices.ContainsFunc(schemas, func(s core.ToolSchema) bool { return s.Name == name }) && within(e.parentCeiling(), name) && !e.disabledToolsSnapshot()[name]
-	}, source: run.interactionSource, child: run.recording, config: rc.config, mode: rc.permMode, parent: e.permissionResolver, background: run.req.Background}, recorder.RecordPermission)
+	}, source: run.interactionSource, child: run.recording, config: rc.config, mode: rc.permMode, parent: e.permissionResolver, background: run.req.Background, depth: run.req.Depth}, recorder.RecordPermission)
 	gate := core.Gates(activity(onToolExec), func(ctx context.Context, call sdkagent.PreToolContext) (sdkagent.Decision, error) {
 		if e.toolContext != nil {
 			ctx = e.toolContext(ctx, rc.config.SourceFile)
@@ -1003,8 +1032,8 @@ func subagentPermissionFuncWithPrompt(mode PermissionMode, allowRules, denyRules
 		}
 		// Bypass mode skips both confirmation tiers: after deny_tools and the
 		// breaker above, permit every executable worker tool. Keep the
-		// parent-only restriction below so a worker still cannot spawn agents
-		// or manipulate main-only state.
+		// parent-only restriction below so a worker still cannot manipulate
+		// main-only state such as Cron.
 		if opMode == setting.ModeBypassPermissions && !tool.IsParentOnlyTool(name) {
 			return true, ""
 		}
@@ -1013,9 +1042,9 @@ func subagentPermissionFuncWithPrompt(mode PermissionMode, allowRules, denyRules
 		if reason, _ := setting.ConfirmationTier(name, input); reason != "" {
 			return false, fmt.Sprintf("tool %s blocked: %s", name, reason)
 		}
-		// Parent-only tools never reach a worker, even via allow_tools —
-		// checked here so the safe-tool auto-permit below cannot resurrect a
-		// hallucinated tracker or cron call.
+		// Parent-only tools (Cron) never reach a worker, even via allow_tools —
+		// checked here so the auto-permit below cannot resurrect a hallucinated
+		// cron call. Agent/AgentStop depth limits are enforced by childPermission.
 		if tool.IsParentOnlyTool(name) {
 			return false, fmt.Sprintf("tool %s is reserved for the main conversation", name)
 		}

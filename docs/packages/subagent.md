@@ -216,9 +216,17 @@ for later delivery; task logs never write to the event log.
   A full inbox reports that the message was not queued and will not be retried:
   the sender still owns the instruction, must not retry in a loop, and delivers
   it later only if still needed. Other rejections report the observed task state.
-- The agent model is flat: only the main conversation spawns subagents. The
-  `Agent` tool is parent-only in `tool.Set`, so a subagent never sees it —
-  nothing to enforce at runtime.
+- Subagents form a tree up to `tool.MaxSubagentDepth` (3): main spawns depth-1
+  workers, workers below the limit may spawn their own children, and at the
+  limit `Agent`/`AgentStop` disappear from schemas and the permission gate
+  denies them even in bypass mode. `AgentExecRequest.Depth` and
+  `ParentAgentTaskID` carry tree position; `tool.AgentLineage` is injected into
+  worker tool contexts so nested calls inherit their parent task. Nested tasks
+  keep the root session as `ParentSessionID` for ownership/visibility while
+  `TaskInfo.ParentAgentTaskID` records the tree edge. The TUI `/subagents`
+  panel renders this tree live, lets the user inspect a task, stop it, or send
+  it a direct prompt (queued through the broker when running, or continued in
+  its original session when idle). Cron remains parent-only.
 - Concurrency: multiple executors may run in parallel; the registry is
   RWMutex-protected. Tool side effects are routed through a per-run handler:
   model tool-call IDs may repeat across workers and must not share handoff keys.

@@ -20,6 +20,32 @@ type messagesGetterKey struct{}
 // so SendMessage can stamp the sender. Empty for the main conversation.
 type agentIDKey struct{}
 
+// MaxSubagentDepth bounds nested delegation: main's direct workers are depth
+// 1, their workers are depth 2, up to this depth. At the limit the Agent and
+// AgentStop tools are hidden and denied so recursion terminates.
+const MaxSubagentDepth = 3
+
+// AgentLineage identifies the subagent whose tools are executing, for nested
+// delegation. Main has no lineage.
+type AgentLineage struct {
+	TaskID    string
+	SessionID string
+	Depth     int
+}
+
+type agentLineageKey struct{}
+
+// WithAgentLineage carries the running worker's tree identity into its tools.
+func WithAgentLineage(ctx context.Context, lineage AgentLineage) context.Context {
+	return context.WithValue(ctx, agentLineageKey{}, lineage)
+}
+
+// AgentLineageFromContext returns the running worker's lineage, if any.
+func AgentLineageFromContext(ctx context.Context) (AgentLineage, bool) {
+	lineage, ok := ctx.Value(agentLineageKey{}).(AgentLineage)
+	return lineage, ok && lineage.TaskID != ""
+}
+
 type messageSourceKey struct{}
 
 type messageSource struct {
@@ -96,6 +122,8 @@ type AgentExecRequest struct {
 	ParentToolCallID    string                         // internal spawning call correlation; never model-facing
 	Flow                *FlowOrigin                    // internal Flow attribution; never model-facing
 	ParentTaskID        string                         // scheduler task that owns this run; never model-facing
+	ParentAgentTaskID   string                         // spawning subagent task ID for tree display; never model-facing
+	Depth               int                            // 1-based subagent tree depth; 0 normalizes to 1
 	Agent               string
 	ResolvedAgentConfig any // exact approval-time configuration; never model-facing
 	Prompt              string

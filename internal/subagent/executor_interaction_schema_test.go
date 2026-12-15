@@ -17,7 +17,7 @@ func TestInteractiveSchemasExposePromptsWithoutWideningReadonlyOrWhitelist(t *te
 		want        []core.ToolSchema
 	}{
 		{"headless default", PermissionDefault, nil, false, schemas[:1]},
-		{"interactive default", PermissionDefault, nil, true, schemas[:2]},
+		{"interactive default", PermissionDefault, nil, true, schemas[:3]},
 		{"interactive readonly", PermissionExplore, nil, true, schemas[:1]},
 		{"interactive constrained", PermissionDefault, ToolNames("Read"), true, schemas[:1]},
 	} {

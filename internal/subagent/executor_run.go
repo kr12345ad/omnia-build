@@ -226,6 +226,9 @@ func (r *preparedRun) toolCallLabel(name, rawArgs string) string {
 }
 
 func (e *Executor) prepareRun(ctx context.Context, req tool.AgentExecRequest) (*preparedRun, error) {
+	if req.Depth <= 0 {
+		req.Depth = 1
+	}
 	if err := e.validateRequest(req); err != nil {
 		return nil, err
 	}
@@ -335,6 +338,11 @@ func (e *Executor) executePreparedRun(ctx context.Context, run *preparedRun) (ou
 		agentAddr = run.hookID
 	}
 	ctx = tool.WithAgentID(ctx, agentAddr)
+	lineage := tool.AgentLineage{TaskID: agentAddr, Depth: run.req.Depth}
+	if run.recording != nil {
+		lineage.SessionID = run.recording.ID()
+	}
+	ctx = tool.WithAgentLineage(ctx, lineage)
 	ctx = task.WithSessionID(ctx, run.parentID())
 
 	inboxID := run.req.TaskID

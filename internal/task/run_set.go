@@ -70,6 +70,16 @@ func (m *RunSet) CreateChildAgentTask(id, parentID, name, description string, ct
 	return task
 }
 
+// CreateNestedAgentTask registers a background subagent whose tree parent is
+// another subagent task. Ownership still belongs to the root session.
+func (m *RunSet) CreateNestedAgentTask(id, parentAgentTaskID, name, description string, ctx context.Context, cancel context.CancelFunc) *AgentTask {
+	task := NewAgentTask(id, name, description, ctx, cancel, m.outputPath(id))
+	task.parentSessionID = m.ownerSession(ctx)
+	task.parentAgentTaskID = parentAgentTaskID
+	m.RegisterTask(task)
+	return task
+}
+
 // CreateSchedulerTask registers a task that schedules child agent tasks.
 func (m *RunSet) CreateSchedulerTask(id, name, description string, ctx context.Context, cancel context.CancelFunc) *AgentTask {
 	task := NewAgentTask(id, name, description, ctx, cancel, m.outputPath(id))
@@ -233,8 +243,19 @@ func (m *RunSet) Kill(id string) error {
 
 // CreateForegroundAgentTask retains a session without background lifecycle notices.
 func (m *RunSet) CreateForegroundAgentTask(id, name, description string, ctx context.Context, cancel context.CancelFunc) *AgentTask {
+	return m.createForegroundAgentTask(id, "", name, description, ctx, cancel)
+}
+
+// CreateForegroundNestedAgentTask registers a foreground subagent under its
+// spawning subagent task for tree display.
+func (m *RunSet) CreateForegroundNestedAgentTask(id, parentAgentTaskID, name, description string, ctx context.Context, cancel context.CancelFunc) *AgentTask {
+	return m.createForegroundAgentTask(id, parentAgentTaskID, name, description, ctx, cancel)
+}
+
+func (m *RunSet) createForegroundAgentTask(id, parentAgentTaskID, name, description string, ctx context.Context, cancel context.CancelFunc) *AgentTask {
 	t := NewAgentTask(id, name, description, ctx, cancel, m.outputPath(id))
 	t.parentSessionID = m.ownerSession(ctx)
+	t.parentAgentTaskID = parentAgentTaskID
 	t.foreground = true
 	m.mu.Lock()
 	m.tasks[id] = t

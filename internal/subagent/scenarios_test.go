@@ -162,12 +162,12 @@ func TestPermissionScenarios(t *testing.T) {
 			want: true,
 		},
 
-		// ── parent-only and Skill ──
+		// ── delegation, parent-only Cron and Skill ──
 		{
-			name: "agent spawn denied for worker even in bypass mode",
+			name: "agent spawn allowed for nested worker below depth limit",
 			mode: PermissionBypass,
 			tool: "Agent", input: map[string]any{"prompt": "subtask"},
-			want: false, wantMatch: "reserved for the main conversation",
+			want: true,
 		},
 		{
 			name: "cron denied for worker in every mode",
