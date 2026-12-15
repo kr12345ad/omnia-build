@@ -357,7 +357,7 @@ func (m *MemorySelector) Render() string {
 	for i, item := range m.items {
 		if item.isAuto() {
 			b.WriteString("\n")
-			section("AUTO MEMORY", "San writes these · "+m.autoState)
+			section("AUTO MEMORY", "Omnia Build writes these · "+m.autoState)
 		}
 		b.WriteString(m.renderRow(i, item, w) + "\n")
 		if i == m.selectedIdx && m.editingDir {
@@ -378,7 +378,7 @@ func (m *MemorySelector) Render() string {
 			hint = widgets.HintLine(keycap("enter")+" open", keycap("d")+" change dir", keycap("t")+" on/off", keycap("esc")+" close")
 		}
 	}
-	header := apTitleGlyphStyle.Render("✦ ") + apTitleStyle.Render("Memory") + apDescStyle.Render("   what San remembers across sessions")
+	header := apTitleGlyphStyle.Render("✦ ") + apTitleStyle.Render("Memory") + apDescStyle.Render("   what Omnia Build remembers across sessions")
 	return panelFrame(m.width, m.height, w, header, strings.TrimRight(b.String(), "\n"), hint)
 }
 
@@ -825,7 +825,7 @@ func getMemoryProjectTemplate(root string) string {
 	projectName := filepath.Base(root)
 	return fmt.Sprintf(`# AGENTS.md
 
-This file provides guidance to San and other coding agents working in this
+This file provides guidance to Omnia Build and other coding agents working in this
 repository.
 
 ## Project Overview
@@ -851,7 +851,7 @@ repository.
 func getMemoryGlobalTemplate() string {
 	return `# AGENTS.md
 
-Global instructions for San (applies to all projects).
+Global instructions for Omnia Build (applies to all projects).
 
 ## Coding Preferences
 
@@ -883,7 +883,7 @@ Use this file for:
 func getMemoryRulesTemplate() string {
 	return `# Example Rule
 
-This file defines specific rules for San to follow.
+This file defines specific rules for Omnia Build to follow.
 
 ## Guidelines
 

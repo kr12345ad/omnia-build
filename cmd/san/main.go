@@ -83,8 +83,8 @@ func main() {
 
 var rootCmd = &cobra.Command{
 	Use:   "san [message]",
-	Short: "San - fast, open agent harness for the terminal",
-	Long: `San is a fast, open agent harness for the terminal.
+	Short: "Omnia Build - fast, open agent harness for the terminal",
+	Long: `Omnia Build is a fast, open agent harness for the terminal.
 Bring your model, tools, skills, plugins, MCP servers, and subagents.
 
 Non-interactive mode:
@@ -219,7 +219,7 @@ var versionCmd = &cobra.Command{
 			return
 		}
 
-		fmt.Printf("san version %s\n", version)
+		fmt.Printf("Omnia Build version %s\n", version)
 		if buildTime != "" {
 			fmt.Printf("build: %s\n", buildTime)
 		}
@@ -229,8 +229,8 @@ var versionCmd = &cobra.Command{
 
 var updateCmd = &cobra.Command{
 	Use:   "update",
-	Short: "Check for san updates and install if available",
-	Long: `Check for available san version updates and install the latest version.
+	Short: "Check for Omnia Build updates and install if available",
+	Long: `Check for available Omnia Build version updates and install the latest version.
 
 Checks the latest release on GitHub and upgrades the san binary if a newer
 version is available.
@@ -249,7 +249,7 @@ Example:
 var helpCmd = &cobra.Command{
 	Use:   "help",
 	Short: "Show help information",
-	Long:  "Display help information about San and its commands.",
+	Long:  "Display help information about Omnia Build and its commands.",
 	Run: func(cmd *cobra.Command, args []string) {
 		printHelp()
 	},
@@ -257,7 +257,7 @@ var helpCmd = &cobra.Command{
 
 func printHelp() {
 	help := `
-San - fast, open agent harness for the terminal
+Omnia Build - fast, open agent harness for the terminal
 
 Usage:
   san                        Start interactive chat mode

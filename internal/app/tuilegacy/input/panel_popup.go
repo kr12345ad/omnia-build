@@ -75,7 +75,7 @@ func newPanelPopup(glyph, title, tagline string, panels ...Panel) PanelPopup {
 
 // NewSettingsSelector builds the /settings popup.
 func NewSettingsSelector(settings *setting.Settings) PanelPopup {
-	return newPanelPopup("⚙", "Settings", "configure San",
+	return newPanelPopup("⚙", "Settings", "configure Omnia Build",
 		newAppearancePanel(settings), newPermissionsPanel(settings), newGeneralPanel(settings),
 		&compactionPanel{settings: settings})
 }

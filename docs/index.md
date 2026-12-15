@@ -1,6 +1,6 @@
 # Documentation
 
-New to San? Follow [Getting started](guides/getting-started.md) to install it and run your first session.
+New to Omnia Build? Follow [Getting started](guides/getting-started.md) to install it and run your first session.
 
 | What do you want to do? | Start here |
 |---|---|

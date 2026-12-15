@@ -64,7 +64,7 @@ func (h *acpHost) start(ctx context.Context, input io.ReadCloser, output io.Writ
 			caps := req.ClientCapabilities.Value.Elicitation
 			h.forms = caps.Present && !caps.Null && caps.Value.Form.Present && !caps.Value.Form.Null
 			h.mu.Unlock()
-			return protocol.InitializeResponse{ProtocolVersion: 1, AgentCapabilities: protocol.Some(protocol.AgentCapabilities{LoadSession: protocol.Some(true), MCPCapabilities: protocol.Some(protocol.MCPCapabilities{HTTP: protocol.Some(true), SSE: protocol.Some(true)})}), AgentInfo: protocol.Some(protocol.Implementation{Name: "san", Version: version})}, nil
+			return protocol.InitializeResponse{ProtocolVersion: 1, AgentCapabilities: protocol.Some(protocol.AgentCapabilities{LoadSession: protocol.Some(true), MCPCapabilities: protocol.Some(protocol.MCPCapabilities{HTTP: protocol.Some(true), SSE: protocol.Some(true)})}), AgentInfo: protocol.Some(protocol.Implementation{Name: "omnia-build", Version: version})}, nil
 		},
 		CreateSession: h.create,
 		LoadSession:   h.load,

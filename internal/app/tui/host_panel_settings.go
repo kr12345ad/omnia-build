@@ -312,7 +312,7 @@ func (h *Host) openSettingsPanel() {
 		},
 	}
 
-	h.openSpecSettingsPanel("⚙", "Settings", "configure San", tabs, nil)
+	h.openSpecSettingsPanel("⚙", "Settings", "configure Omnia Build", tabs, nil)
 }
 
 // ── /reflect ────────────────────────────────────────────────────────────────

@@ -588,7 +588,7 @@ func (h *Host) openCommandPalette() {
 		{ID: "/theme", Name: "Toggle Theme", Meta: h.engine.Theme().Name, Description: "Switch between Dark and Light themes"},
 		{ID: "find", Name: "Search Transcript", Meta: "Ctrl+F", Description: "Search and highlight matches in the conversation"},
 		{ID: "/clear", Name: "Clear Conversation", Meta: "Ctrl+L", Description: "Start a fresh session"},
-		{ID: "/quit", Name: "Quit San", Meta: "exit", Description: "Exit San cleanly"},
+		{ID: "/quit", Name: "Quit Omnia Build", Meta: "exit", Description: "Exit Omnia Build cleanly"},
 	}
 
 	panel := overlay.NewListPanel(rows, overlay.ListPanelOptions{

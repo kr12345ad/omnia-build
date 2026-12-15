@@ -246,7 +246,7 @@ func UpdatePersona(panel PanelContext, state *PersonaSelector, msg tea.Msg) (tea
 		}
 		status := "Persona: " + msg.Name
 		if msg.Name == "" || msg.Name == persona.DefaultName {
-			status = "Persona: default (built-in San)"
+			status = "Persona: default (built-in Omnia Build)"
 		}
 		token := panel.State.Provider.SetStatusMessage(status)
 		return widgets.StatusTimer(3*time.Second, token), true

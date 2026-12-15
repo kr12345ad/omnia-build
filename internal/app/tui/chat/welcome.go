@@ -25,10 +25,11 @@ const (
 	welcomeLogoWidth     = 8
 	welcomeLogoGap       = 3
 	welcomeMinBlockWidth = 28
+	welcomeWordmark      = "OMNIA BUILD"
 )
 
-// Welcome renders San's startup splash: the three-row half-block emblem beside
-// the workspace path (no redundant version or model row, matching upstream/main).
+// Welcome renders Omnia Build's startup splash: the three-row half-block emblem
+// beside the product wordmark and workspace path.
 type Welcome struct {
 	tui.Cache
 	cwd string
@@ -52,12 +53,12 @@ func (w *Welcome) Render(ctx tui.RenderContext, width int) tui.Lines {
 		colors := logoColors(th)
 
 		if cols > 0 && cols < welcomeMinBlockWidth {
-			mark := th.Style().Fg(colors[0]).Bold().Render("S") +
-				th.Style().Fg(colors[1]).Bold().Render("a") +
-				th.Style().Fg(colors[2]).Bold().Render("n")
+			mark := th.Style().Fg(colors[0]).Bold().Render("O") +
+				th.Style().Fg(colors[1]).Bold().Render("mnia") +
+				th.Style().Fg(colors[2]).Bold().Render(" Build")
 			line := mark
 			if w.cwd != "" {
-				budget := max(1, cols-1-ansi.Width("San")-ansi.Width("  ·  "))
+				budget := max(1, cols-1-ansi.Width("Omnia Build")-ansi.Width("  ·  "))
 				if cwd := foldWelcomePath(w.cwd, budget); cwd != "" {
 					line += th.Fg(th.Muted, "  ·  "+cwd)
 				}
@@ -72,12 +73,17 @@ func (w *Welcome) Render(ctx tui.RenderContext, width int) tui.Lines {
 		}
 		gap := strings.Repeat(" ", welcomeLogoGap)
 
-		out := make([]string, 0, len(sanLogoPatterns)+2)
+		out := make([]string, 0, len(sanLogoPatterns)+3)
 		out = append(out, "")
 		for i, pat := range sanLogoPatterns {
 			row := th.Fg(colors[i], pat)
-			if i == 1 && cwd != "" {
-				row += gap + cwd
+			switch i {
+			case 1:
+				row += gap + th.Style().Fg(th.TextBright).Bold().Render(welcomeWordmark)
+			case 2:
+				if cwd != "" {
+					row += gap + cwd
+				}
 			}
 			out = append(out, row)
 		}

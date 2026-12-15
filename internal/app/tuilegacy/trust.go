@@ -118,7 +118,7 @@ func (p trustPrompt) View() tea.View {
 	var b strings.Builder
 	b.WriteString(title.Render("Do you trust the files in this folder?") + "\n\n")
 	b.WriteString("  " + wrap("  ", p.folder) + "\n\n")
-	b.WriteString(dim.Render("  Its configuration would let San:") + "\n")
+	b.WriteString(dim.Render("  Its configuration would let Omnia Build:") + "\n")
 	for _, f := range p.findings {
 		b.WriteString(warn.Render("    • ") + wrap("      ", f) + "\n")
 	}

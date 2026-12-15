@@ -59,7 +59,7 @@ const (
 	welcomeLogoWidth      = 8
 	welcomeLogoGap        = 3
 	welcomeMinBlockWidth  = 28
-	welcomeBrandPlainName = "San"
+	welcomeBrandPlainName = "Omnia Build"
 )
 
 var brandMutedStyle = lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Muted)
@@ -67,9 +67,9 @@ var brandMutedStyle = lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Muted)
 // brandMark renders the compact single-line wordmark in the logo's three hues,
 // used on the cold-start loading line and ultra-narrow terminals.
 func brandMark() string {
-	return lipgloss.NewStyle().Foreground(sanLogoRows[0].color).Bold(true).Render("S") +
-		lipgloss.NewStyle().Foreground(sanLogoRows[1].color).Bold(true).Render("a") +
-		lipgloss.NewStyle().Foreground(sanLogoRows[2].color).Bold(true).Render("n")
+	return lipgloss.NewStyle().Foreground(sanLogoRows[0].color).Bold(true).Render("O") +
+		lipgloss.NewStyle().Foreground(sanLogoRows[1].color).Bold(true).Render("mnia") +
+		lipgloss.NewStyle().Foreground(sanLogoRows[2].color).Bold(true).Render(" Build")
 }
 
 func renderWelcome(info welcomeInfo) string {

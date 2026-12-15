@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>&lt; SAN ✦ /&gt;</h1>
+  <h1>&lt; OMNIA BUILD ✦ /&gt;</h1>
   <p><strong>Minimal overhead. Maximum agent.</strong></p>
   <p>Lean context, native speed, open all the way down.</p>
   <p>
@@ -22,7 +22,7 @@
   <sub><a href="https://genai-io.github.io/san/intro.html?variant=readme">Open the full-quality intro ↗</a></sub>
 </div>
 
-## Why San
+## Why Omnia Build
 
 - **Small and fast** — A single native Go binary with minimal context overhead. No Node.js or Python required.
 - **A less opinionated harness** — A model-agnostic runtime with a consistent interface for shaping agent behavior through system prompts, personas, skills, and tools.
@@ -31,7 +31,7 @@
 
 [Features](docs/features.md) · [Architecture](docs/concepts/architecture.md)
 
-<sub>*The name — **San**, written **三** ("three") and drawn **☰**. From the Dao De Jing, 三生万物 — "three begets the ten-thousand things": one runtime that becomes any agent, running a three-step loop (reason → act → observe). The command stays `san`.*</sub>
+<sub>*Omnia Build is the open-source coding-agent fork built on San's runtime. San's three-step loop (reason → act → observe) stays underneath; the product, recipes, providers, and efficiency engines are Omnia Build. The command stays `san` while the binary rename lands.*</sub>
 
 ## Installation
 

@@ -41,7 +41,7 @@ func runUpdate(ctx context.Context) error {
 		return err
 	}
 	fmt.Printf("Updated to v%s\n", latest)
-	fmt.Println("Restart san to use the new version.")
+	fmt.Println("Restart Omnia Build to use the new version.")
 	return nil
 }
 
