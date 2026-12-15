@@ -869,6 +869,7 @@ func (h *Host) refreshStatusWithHint(hint string) {
 		ShowBar:             h.showBar,
 		SubscriptionUsage:   h.subscriptionUsageLabel(),
 		ActiveRecipe:        h.activeRecipe,
+		CacheHit:            h.cacheHitLabel(),
 		AutopilotThinking:   h.autopilotDeciding,
 		JudgeApprovals:      h.judgeApprovals.Load(),
 		JudgeEscalations:    h.judgeEscalations.Load(),
@@ -881,6 +882,14 @@ func (h *Host) refreshStatusWithHint(hint string) {
 		GroupWaiting:        grpWaiting,
 		GroupApproval:       grpApproval,
 	})
+}
+
+func (h *Host) cacheHitLabel() string {
+	if h.cacheUsage.TotalInputTokens() == 0 {
+		return ""
+	}
+	pct := int(h.cacheUsage.CacheHitRatio()*100 + 0.5)
+	return fmt.Sprintf("%d%% cache", pct)
 }
 
 func (h *Host) pollGitBarAsync() {

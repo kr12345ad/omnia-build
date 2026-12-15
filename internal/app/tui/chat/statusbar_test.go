@@ -35,6 +35,32 @@ func TestStatusBarSubscriptionUsagePriority(t *testing.T) {
 	}
 }
 
+func TestStatusBarCacheHitDropsBeforeRecipe(t *testing.T) {
+	sb := NewStatusBar()
+	sb.Update(StatusSnapshot{
+		ModelName:    "deepseek-v4-flash",
+		ActiveRecipe: "Review",
+		CacheHit:     "94% cache",
+	})
+	ctx := tui.RenderContext{Theme: DarkTheme()}
+
+	wide := ansi.Strip(strings.Join(sb.Render(ctx, 120).Rows, "\n"))
+	if !strings.Contains(wide, "94% cache") {
+		t.Fatalf("wide status bar missing cache hit: %q", wide)
+	}
+	if !strings.Contains(wide, "recipe: Review") {
+		t.Fatalf("wide status bar missing recipe: %q", wide)
+	}
+
+	narrow := ansi.Strip(strings.Join(sb.Render(ctx, 48).Rows, "\n"))
+	if strings.Contains(narrow, "94% cache") {
+		t.Fatalf("narrow status bar should drop cache before recipe: %q", narrow)
+	}
+	if !strings.Contains(narrow, "recipe: Review") {
+		t.Fatalf("narrow status bar dropped recipe too early: %q", narrow)
+	}
+}
+
 func TestStatusBarActiveRecipeIsLowestPriority(t *testing.T) {
 	sb := NewStatusBar()
 	sb.Update(StatusSnapshot{

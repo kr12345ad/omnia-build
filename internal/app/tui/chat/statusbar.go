@@ -25,7 +25,8 @@ type StatusSnapshot struct {
 	Cost              llm.CostTotal
 	ShowBar           bool
 	SubscriptionUsage string // account limits (Copilot / ChatGPT); drops first on narrow screens
-	ActiveRecipe      string // recipe bound to this session; lowest priority
+	ActiveRecipe      string // recipe bound to this session
+	CacheHit          string // provider-reported prefix-cache hit, e.g. "94% cache"
 
 	// Autopilot live telemetry rendered alongside the mode badge.
 	AutopilotThinking bool
@@ -125,7 +126,7 @@ func renderStatusCluster(snap StatusSnapshot, maxWidth int, th *theme.Theme) str
 	if maxWidth <= 0 {
 		return ""
 	}
-	if snap.ModelName == "" && snap.HookStatusMessage == "" && snap.Toast == "" && !snap.HasUnreadOutput && snap.ActiveRecipe == "" {
+	if snap.ModelName == "" && snap.HookStatusMessage == "" && snap.Toast == "" && !snap.HasUnreadOutput && snap.ActiveRecipe == "" && snap.CacheHit == "" {
 		return ""
 	}
 	sep := th.Fg(th.Dim, " · ")
@@ -201,6 +202,12 @@ func renderStatusCluster(snap StatusSnapshot, maxWidth int, th *theme.Theme) str
 		segs = append(segs, statusSegment{
 			text:     th.Fg(th.Dim, "recipe: "+snap.ActiveRecipe),
 			priority: 8,
+		})
+	}
+	if snap.CacheHit != "" {
+		segs = append(segs, statusSegment{
+			text:     th.Fg(th.Dim, snap.CacheHit),
+			priority: 9,
 		})
 	}
 
