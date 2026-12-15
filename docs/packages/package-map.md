@@ -95,6 +95,7 @@ Configuration and supporting capabilities:
 | `internal/infra/proc` | `infrastructure` | Cross-platform process-group / signal helpers (Unix/Windows variants) and the OS URL launcher. |
 | `internal/infra/confdir` | `infrastructure` | Shared `.san` configuration directory naming, and scanning config folders through symlinks. |
 | `internal/infra/atomicfile` | `infrastructure` | Temp-file-then-rename file replacement, so a reader never sees a half-written file. |
+| `internal/shellengine` | `infrastructure` | Standalone persistent shell pool, read-only Go fast paths, output compaction, resource locks, watchdog kills, and early-abort stream hooks. |
 
 ## Ownership Rule
 
