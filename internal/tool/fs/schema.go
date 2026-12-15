@@ -257,6 +257,7 @@ const unixShellDescription = `Executes a %s command and returns its output.
 - Starts in the session cwd; do not prepend cd to it. %s; other shell state does not persist.
 - Use for discovery (rg/find/ls); bound large output with head/wc. Use Read/Edit/Write for file contents.
 - No TTY or interactive stdin: use non-interactive flags or heredocs. Read-only commands may run without approval.
+- Pass commands=[...] to run up to 20 independent commands concurrently in separate shells (foreground only); a single command stays in command.
 - Background processes detach; results include the process-group ID and stop commands.`
 
 const powerShellDescription = `Executes a %s command and returns its output.
@@ -264,6 +265,7 @@ const powerShellDescription = `Executes a %s command and returns its output.
 - Use PowerShell syntax: $env:NAME and backtick escaping. On 5.1, no && or ||; use ";" or "if ($?) { ... }".
 - Starts in the session cwd; do not prepend Set-Location to it. %s; other shell state does not persist.
 - Use for discovery (Get-ChildItem/Select-String/rg); limit output with Select-Object -First. Use Read/Edit/Write for file contents.
+- Pass commands=[...] to run up to 20 independent commands concurrently in separate shells (foreground only); a single command stays in command.
 - No interactive console: use non-interactive flags. Simple read-only pipelines may run without approval.`
 
 func shellParameters() map[string]any {
@@ -271,8 +273,15 @@ func shellParameters() map[string]any {
 		"type": "object",
 		"properties": map[string]any{
 			"command": map[string]any{
-				"type":        "string",
-				"description": "The command to execute",
+				"type":        []string{"string", "null"},
+				"description": "The single command to execute. Omit (or null) when using commands.",
+			},
+			"commands": map[string]any{
+				"type":        []string{"array", "null"},
+				"minItems":    1,
+				"maxItems":    maxShellBatchCommands,
+				"items":       map[string]any{"type": "string"},
+				"description": fmt.Sprintf("Up to %d independent foreground commands to run concurrently in separate shells. Cannot be combined with command or background execution.", maxShellBatchCommands),
 			},
 			"description": map[string]any{
 				"type":        []string{"string", "null"},
@@ -290,7 +299,6 @@ func shellParameters() map[string]any {
 				"description": "foreground (default/null) waits for completion; background_job returns a task ID immediately; background_service runs a managed service without a deadline.",
 			},
 		},
-		"required": []string{"command"},
 	}
 }
 

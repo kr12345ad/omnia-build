@@ -63,9 +63,21 @@ func (t *ShellTool) PreparePermission(ctx context.Context, params map[string]any
 	if err != nil {
 		return nil, err
 	}
-	command, err := tool.RequireString(params, "command")
+	commands, err := parseShellBatchCommands(params)
 	if err != nil {
 		return nil, err
+	}
+	command := ""
+	if len(commands) > 0 {
+		if options.background {
+			return nil, errors.New("commands batch only supports foreground execution")
+		}
+		command = strings.Join(commands, "\n")
+	} else {
+		command, err = tool.RequireString(params, "command")
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	description := tool.GetString(params, "description")
@@ -104,9 +116,21 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
-	command, err := tool.RequireString(params, "command")
+	commands, err := parseShellBatchCommands(params)
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
+	}
+	command := ""
+	if len(commands) > 0 {
+		if options.background {
+			return toolresult.NewErrorResult(t.Name(), "commands batch only supports foreground execution")
+		}
+		command = strings.Join(commands, "\n")
+	} else {
+		command, err = tool.RequireString(params, "command")
+		if err != nil {
+			return toolresult.NewErrorResult(t.Name(), err.Error())
+		}
 	}
 	description := tool.GetString(params, "description")
 	timeout := options.timeout
@@ -127,6 +151,9 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 	defer cancel()
 	if resolveErr != nil {
 		return t.foregroundResult(ctx, description, "", "", resolveErr, time.Since(start), timeout, "", cwd, 0, "", false)
+	}
+	if len(commands) > 0 {
+		return t.executeShellBatch(ctx, shell, commands, description, cwd, timeout, start)
 	}
 
 	trackedCommand, trackedFile, cleanup := prepareCwdTracking(shell, command)

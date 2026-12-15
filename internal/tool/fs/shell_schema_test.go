@@ -100,10 +100,17 @@ func TestShellSchemaSentToProviders(t *testing.T) {
 				}
 				parameters := function["parameters"].(map[string]any)
 				properties := parameters["properties"].(map[string]any)
-				if len(properties) != 4 || !reflect.DeepEqual(parameters["required"], []any{"command"}) {
+				if len(properties) != 5 {
 					t.Fatalf("unexpected model arguments: %v", parameters)
 				}
-				for _, field := range []string{"description", "timeout_ms", "execution_mode"} {
+				if _, exists := parameters["required"]; exists {
+					t.Fatalf("shell parameters must not globally require only command: %v", parameters)
+				}
+				batch := properties["commands"].(map[string]any)
+				if got, ok := batch["maxItems"].(float64); !ok || int(got) != maxShellBatchCommands {
+					t.Fatalf("commands maxItems = %v, want %d", batch["maxItems"], maxShellBatchCommands)
+				}
+				for _, field := range []string{"command", "commands", "description", "timeout_ms", "execution_mode"} {
 					property := properties[field].(map[string]any)
 					if types, ok := property["type"].([]any); !ok || !slices.Contains(types, any("null")) {
 						t.Fatalf("optional field %s lost null semantics: %v", field, property)
