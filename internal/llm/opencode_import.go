@@ -1,8 +1,11 @@
 package llm
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/genai-io/sdk-go/pkg/ai"
 
@@ -62,7 +65,7 @@ func ImportOpenCodeProviders(opts opencodecompat.ImportOptions) (OpenCodeImportR
 			BaseURL:  spec.BaseURL,
 			APIKey:   openCodeAPIKey(spec.Auth),
 			EnvVars:  spec.EnvVars,
-			Headers:  spec.Headers,
+			Headers:  openCodeHeaders(spec.ID, spec.Headers),
 			Models:   aiModels,
 			Compat:   openCodeCompat(spec.Protocol),
 			Order:    200,
@@ -105,6 +108,31 @@ func openCodeCompat(protocol opencodecompat.Protocol) any {
 	default:
 		return nil
 	}
+}
+
+// openCodeHeaders adds the headers OpenCode's Go gateway uses to identify a
+// coding-agent client and keep prompt-cache routing stable. The session ID is
+// process-local for now; a later turn-header hook can make it per conversation.
+func openCodeHeaders(providerID string, headers map[string]string) map[string]string {
+	out := make(map[string]string, len(headers)+3)
+	for key, value := range headers {
+		out[key] = value
+	}
+	if providerID != "opencode" && providerID != "opencode-go" {
+		return out
+	}
+	out["x-opencode-session"] = openCodeSessionID()
+	out["x-opencode-client"] = "omnia-build"
+	out["User-Agent"] = "omnia-build/0.1"
+	return out
+}
+
+func openCodeSessionID() string {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err == nil {
+		return "ses_" + hex.EncodeToString(raw[:])
+	}
+	return fmt.Sprintf("ses_%d", time.Now().UnixNano())
 }
 
 func agentOpenCodeModels(models []opencodecompat.CatalogModel) []opencodecompat.CatalogModel {

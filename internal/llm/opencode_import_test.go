@@ -72,6 +72,23 @@ func TestImportOpenCodeProviders(t *testing.T) {
 	}
 }
 
+func TestOpenCodeHeaders(t *testing.T) {
+	headers := openCodeHeaders("opencode-go", map[string]string{"X-Test": "yes"})
+	if headers["X-Test"] != "yes" {
+		t.Fatal("custom header was dropped")
+	}
+	if headers["x-opencode-session"] == "" || headers["x-opencode-client"] != "omnia-build" {
+		t.Fatalf("OpenCode headers missing: %#v", headers)
+	}
+	if headers["User-Agent"] != "omnia-build/0.1" {
+		t.Fatalf("User-Agent = %q", headers["User-Agent"])
+	}
+	other := openCodeHeaders("test-compat", nil)
+	if _, ok := other["x-opencode-session"]; ok {
+		t.Fatal("non-OpenCode provider received an OpenCode session header")
+	}
+}
+
 func contains(values []string, want string) bool {
 	for _, value := range values {
 		if value == want {
