@@ -22,6 +22,7 @@ and [dependency rules](../operations/dependency-rules.md) for ownership and laye
 | [reminder](reminder.md) | Context reminders |
 | [search](search.md) | Web search backends |
 | [reflect/skill](auto-skill.md) | Auto Skill review and validated changes |
+| [recipe](recipe.md) | Workspace recipes, learned profiles, and session bindings |
 | [session](session.md) | Session persistence, resume, and fork |
 | [setting](setting.md) | Configuration and permission decisions |
 | [skill](skill.md) | Skill loading and visibility |
