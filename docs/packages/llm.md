@@ -85,6 +85,11 @@ provider path.
 rather than from a published environment variable. `RegisterDynamic` never
 writes the secret store; the caller owns that decision.
 
+OpenCode's Go gateway additionally requires `x-opencode-session` and
+`x-opencode-client` headers plus a client User-Agent. `ImportOpenCodeProviders`
+adds them for the `opencode` and `opencode-go` rows; the session ID is stable
+for the process so prompt-cache routing can reuse it.
+
 ## Internals
 
 One file per subject:
