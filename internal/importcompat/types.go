@@ -46,6 +46,14 @@ type Options struct {
 	// Force replaces existing differing files and MCP servers instead of
 	// skipping them. Settings always merge additively.
 	Force bool
+	// Sessions also imports conversation transcripts. SessionLimit caps recent
+	// project sessions when Sessions is set (0 uses 20). SessionID imports one
+	// explicit source session; Current uses the active agent session env var
+	// (for example OPENCODE_SESSION_ID) instead.
+	Sessions     bool
+	SessionID    string
+	Current      bool
+	SessionLimit int
 }
 
 // FileWrite is one planned file write.
@@ -58,11 +66,13 @@ type FileWrite struct {
 }
 
 // Plan is the immutable result of scanning sources. Apply writes it; a plan
-// with no Apply call is a dry run.
+// with no Apply call is a dry run. ApplySessions writes imported conversations
+// into the San project session store.
 type Plan struct {
 	Source   Source
 	Scope    Scope
 	Writes   []FileWrite
+	Sessions []ImportedSession
 	Counts   map[string]int
 	Warnings []string
 }
@@ -78,6 +88,7 @@ const (
 	kindPermission   = "permission"
 	kindEnv          = "env"
 	kindSetting      = "setting"
+	kindSession      = "session"
 	defaultWritePerm = fs.FileMode(0o644)
 )
 
@@ -89,6 +100,22 @@ func (p *Plan) bump(kind string, n int) {
 		p.Counts = make(map[string]int)
 	}
 	p.Counts[kind] += n
+}
+
+func (p *Plan) warn(format string, args ...any) {
+	if p == nil {
+		return
+	}
+	msg := fmt.Sprintf(format, args...)
+	if msg == "" {
+		return
+	}
+	for _, existing := range p.Warnings {
+		if existing == msg {
+			return
+		}
+	}
+	p.Warnings = append(p.Warnings, msg)
 }
 
 // Summary renders a human-readable import summary. It is suitable for both
@@ -110,6 +137,7 @@ func (p *Plan) Summary() string {
 		{kindPermission, "permission rule(s)"},
 		{kindEnv, "env var(s)"},
 		{kindSetting, "setting(s)"},
+		{kindSession, "session(s)"},
 	}
 	var parts []string
 	for _, item := range order {
@@ -189,6 +217,9 @@ func resolveOptions(opts Options) (Options, error) {
 	}
 	if opts.Source == "" {
 		opts.Source = SourceAll
+	}
+	if opts.SessionLimit <= 0 {
+		opts.SessionLimit = 20
 	}
 	return opts, nil
 }

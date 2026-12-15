@@ -97,9 +97,9 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 
   `Slash input -> registry lookup -> handler or expanded prompt`
 
-- [Import from other agents](packages/importcompat.md) — Converts setup from OpenCode, Codex CLI, and Claude Code into San-native `AGENTS.md`, rules, skills, agents, commands, settings, hooks, and MCP servers. `omnia import` and `/import` preview with `--dry-run`, preserve existing files, and merge permissions, env, hooks, and MCP entries additively.
+- [Import from other agents](packages/importcompat.md) — Converts setup and conversation sessions from OpenCode, Codex CLI, and Claude Code into San-native `AGENTS.md`, rules, skills, agents, commands, settings, hooks, MCP servers, and `/resume` sessions. `omnia import` and `/import` preview with `--dry-run`, preserve existing files, merge permissions, env, hooks, and MCP entries additively, and import the active conversation with `--sessions --current` (or recent project sessions with `--sessions`).
 
-  `Claude/Codex/OpenCode files -> plan + warnings -> San-native .san/ files`
+  `Claude/Codex/OpenCode files + sessions -> plan + warnings -> San-native .san/ and project sessions`
 
 ## Models, behavior, and permissions
 

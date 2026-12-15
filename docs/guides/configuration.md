@@ -58,8 +58,12 @@ it. Project instructions load from `~/.san/AGENTS.md`, repository-to-working-dir
 | `AGENTS.md` / `rules/` | Instruction files and rules | User / project |
 | `plugins-local/` | Local plugins, git-ignored | Project |
 
-Existing setup can be migrated with `omnia import [opencode|codex|claude|all]`
-(or `/import` in the TUI); see the [import guide](slash-commands.md#importing-setup-from-other-agents). Imported MCP `${VAR}` references resolve from the environment or `~/.san/secrets.json` at load time.
+Existing setup and sessions can be migrated with `omnia import [opencode|codex|claude|all]`
+(or `/import` in the TUI); add `--sessions --current` for the active agent
+conversation or `--sessions` for recent project sessions. See the
+[import guide](slash-commands.md#importing-setup-from-other-agents). Imported MCP
+`${VAR}` references resolve from the environment or `~/.san/secrets.json` at load
+time.
 
 ## Reflection settings
 

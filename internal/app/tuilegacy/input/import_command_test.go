@@ -2,6 +2,7 @@ package input
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -89,5 +90,49 @@ Ship $ARGUMENTS now.
 	}
 	if !strings.Contains(result, "nothing new") {
 		t.Fatalf("repeat import result = %q", result)
+	}
+}
+
+func TestLegacyImportCommandSessionsCurrent(t *testing.T) {
+	home := t.TempDir()
+	project := filepath.Join(home, "repo")
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("OPENCODE_SESSION_ID", "ses_legacy")
+	dbPath := filepath.Join(home, ".local", "share", "opencode", "opencode.db")
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE session_v2 (id text PRIMARY KEY, title text, directory text, time_created integer NOT NULL, time_updated integer NOT NULL)`,
+		`CREATE TABLE session_message (id text PRIMARY KEY, session_id text NOT NULL, type text NOT NULL, seq integer NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL, data text NOT NULL)`,
+		`INSERT INTO session_v2 VALUES ('ses_legacy', 'Legacy Session', '/elsewhere', 1700000000000, 1700000100000)`,
+		`INSERT INTO session_message VALUES ('m1', 'ses_legacy', 'user', 1, 1700000001000, 1700000001000, '{"text":"legacy hello"}')`,
+		`INSERT INTO session_message VALUES ('m2', 'ses_legacy', 'assistant', 2, 1700000002000, 1700000002000, '{"model":{"id":"m","providerID":"p"},"content":[{"type":"text","text":"legacy answer"}]}')`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			_ = db.Close()
+			t.Fatalf("fixture: %v", err)
+		}
+	}
+	_ = db.Close()
+
+	ctrl := NewSlashCommandController(SlashCommandEnv{Cwd: project})
+	result, _, handled := ctrl.Execute(context.Background(), "/import opencode --sessions --current")
+	if !handled || strings.Contains(result, "Error:") {
+		t.Fatalf("session import handled=%v result=%q", handled, result)
+	}
+	if !strings.Contains(result, "Sessions: 1 imported") || !strings.Contains(result, "Use /resume") {
+		t.Fatalf("legacy session result = %q", result)
+	}
+	result, _, handled = ctrl.Execute(context.Background(), "/import opencode --sessions --current")
+	if !handled || !strings.Contains(result, "0 imported, 1 skipped") {
+		t.Fatalf("legacy repeat result = %q", result)
 	}
 }

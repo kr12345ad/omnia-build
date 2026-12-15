@@ -13,44 +13,62 @@ import (
 
 // handleImportCommand migrates setup from OpenCode, Codex, or Claude Code into
 // San-native files and reloads the project registries in place.
-func (c *SlashCommandController) handleImportCommand(_ context.Context, args string) (string, tea.Cmd, error) {
+func (c *SlashCommandController) handleImportCommand(ctx context.Context, args string) (string, tea.Cmd, error) {
 	req, err := importcompat.ParseArgs(strings.Fields(args))
 	if err != nil {
 		return err.Error() + "\n" + importcompat.Usage, nil, nil
 	}
-	plan, err := importcompat.PlanImport(importcompat.Options{
-		Source:  req.Options.Source,
-		Scope:   req.Options.Scope,
-		WorkDir: c.env.Cwd,
-		Force:   req.Options.Force,
-	})
+	opts := req.Options
+	opts.WorkDir = c.env.Cwd
+	plan, err := importcompat.PlanImport(opts)
 	if err != nil {
 		return "", nil, err
 	}
-	summary := plan.Summary()
 	if req.DryRun {
-		msg := "Import dry run — nothing written.\n" + summary
+		msg := "Import dry run — nothing written.\n" + plan.Summary()
 		if files := formatLegacyImportFiles(plan, 12); files != "" {
 			msg += fmt.Sprintf("\nWould write %d file(s):\n%s", len(plan.Writes), files)
 		}
+		if len(plan.Sessions) > 0 {
+			msg += fmt.Sprintf("\nWould import %d session(s):\n%s", len(plan.Sessions), strings.Join(plan.SessionLines(12), "\n"))
+		}
 		return msg, nil, nil
 	}
-	if len(plan.Writes) == 0 {
-		return summary, nil, nil
+	if len(plan.Writes) == 0 && len(plan.Sessions) == 0 {
+		return plan.Summary(), nil, nil
 	}
-	if err := plan.Apply(); err != nil {
-		return "", nil, err
-	}
-	if c.env.ReloadAfterImport != nil {
-		if err := c.env.ReloadAfterImport(); err != nil {
-			summary += "\nImported files were written, but reloading extensions failed: " + err.Error()
+	filesWritten := len(plan.Writes)
+	if filesWritten > 0 {
+		if err := plan.Apply(); err != nil {
+			return "", nil, err
 		}
 	}
-	summary += fmt.Sprintf("\nWrote %d file(s):\n%s", len(plan.Writes), formatLegacyImportFiles(plan, 12))
-	if req.Options.Scope != importcompat.ScopeUser && !setting.IsWorkspaceTrusted(c.env.Cwd) {
-		summary += "\nProject files are written; run /trust to activate project hooks, MCP servers, and permission rules."
+	var sessionResult importcompat.SessionImportResult
+	if len(plan.Sessions) > 0 {
+		sessionResult, err = plan.ApplySessions(ctx, c.env.Cwd)
+		if err != nil {
+			return "", nil, err
+		}
 	}
-	return summary, nil, nil
+	if filesWritten > 0 && c.env.ReloadAfterImport != nil {
+		if err := c.env.ReloadAfterImport(); err != nil {
+			return "", nil, fmt.Errorf("imported files were written, but reloading extensions failed: %w", err)
+		}
+	}
+	msg := plan.Summary()
+	if filesWritten > 0 {
+		msg += fmt.Sprintf("\nWrote %d file(s):\n%s", filesWritten, formatLegacyImportFiles(plan, 12))
+	}
+	if len(plan.Sessions) > 0 {
+		msg += fmt.Sprintf("\nSessions: %d imported, %d skipped.", sessionResult.Imported, sessionResult.Skipped)
+		if sessionResult.Imported > 0 {
+			msg += " Use /resume to open them."
+		}
+	}
+	if filesWritten > 0 && opts.Scope != importcompat.ScopeUser && !setting.IsWorkspaceTrusted(c.env.Cwd) {
+		msg += "\nProject files are written; run /trust to activate project hooks, MCP servers, and permission rules."
+	}
+	return msg, nil, nil
 }
 
 func formatLegacyImportFiles(plan *importcompat.Plan, limit int) string {

@@ -60,7 +60,7 @@ func builtinCommands() []Info {
 		{Name: "mcp", Description: "Manage MCP servers (add/edit/remove/connect/list)", Group: "Extensions"},
 		{Name: "plugin", Description: "Manage plugins (list/install/marketplace/enable/disable/info)", Group: "Extensions"},
 		{Name: "reload-plugins", Description: "Reload plugins and refresh plugin-backed skills, agents, MCP, and hooks", Group: "Extensions"},
-		{Name: "import", Description: "Import setup from OpenCode, Codex, or Claude Code (opencode|codex|claude|all)", Group: "Extensions"},
+		{Name: "import", Description: "Import setup or sessions from OpenCode, Codex, or Claude Code (/import [source] [--sessions|--current])", Group: "Extensions"},
 		{Name: "quota", Description: "Show the current model's subscription quota", Group: "Model & context"},
 		{Name: "think", Description: "Toggle provider-native thinking effort", Group: "Model & context"},
 		{Name: "loop", Description: "Schedule recurring or one-shot prompts and manage loop jobs", Group: "Agents & automation"},

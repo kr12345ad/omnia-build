@@ -92,9 +92,9 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "init rules", Description: "Create the rules directory"},
 	},
 	"import": {
-		{Name: "import opencode", Description: "Import OpenCode config, agents, commands, skills, permissions, and MCP servers"},
-		{Name: "import codex", Description: "Import Codex config, instructions, prompts, agents, skills, rules, hooks, and MCP servers"},
-		{Name: "import claude", Description: "Import Claude Code instructions, agents, commands, skills, settings, hooks, and MCP servers"},
+		{Name: "import opencode", Description: "Import OpenCode config, agents, commands, skills, permissions, MCP, and sessions"},
+		{Name: "import codex", Description: "Import Codex config, instructions, prompts, agents, skills, rules, hooks, MCP, and sessions"},
+		{Name: "import claude", Description: "Import Claude Code instructions, agents, commands, skills, settings, hooks, MCP, and sessions"},
 		{Name: "import all", Description: "Import setup from OpenCode, Codex, and Claude Code"},
 	},
 }

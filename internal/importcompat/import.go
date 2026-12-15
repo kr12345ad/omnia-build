@@ -70,6 +70,9 @@ func PlanImport(opts Options) (*Plan, error) {
 			planOpenCode(p)
 		}
 	}
+	if resolved.Sessions {
+		planSessionsForSources(p, sources)
+	}
 	return p.plan, nil
 }
 

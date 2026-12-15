@@ -33,7 +33,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/mcp` | Manage MCP servers |
 | `/plugin` | Manage plugins |
 | `/reload-plugins` | Reload plugins and refresh plugin-backed components |
-| `/import` | Import setup from OpenCode, Codex CLI, or Claude Code (`/import [opencode\|codex\|claude\|all] [--scope user\|project\|both] [--force] [--dry-run]`) |
+| `/import` | Import setup or sessions from OpenCode, Codex CLI, or Claude Code (`/import [opencode\|codex\|claude\|all] [--scope user\|project\|both] [--force] [--dry-run] [--sessions] [--session ID \| --current] [--limit N]`) |
 | `/trust` | Trust the current folder so its own hooks, MCP servers, plugins and allow rules apply without restarting |
 | `/think` | Cycle the active model's advertised reasoning efforts; `/think <effort>` selects one directly |
 | `/loop` | Schedule recurring or one-shot prompts and manage loop jobs |
@@ -82,10 +82,13 @@ selects where to look (default `both`).
 The same migration is available from the shell:
 
 ```bash
-omnia import                       # all detected sources
+omnia import                                # all detected setup sources
 omnia import claude --scope project --dry-run
-omnia import codex --force         # replace differing files/MCP entries
+omnia import codex --force                  # replace differing files/MCP entries
 omnia import opencode --json
+omnia import opencode --sessions --current  # import the active OpenCode conversation
+omnia import claude --sessions --limit 5    # recent sessions for this project
+omnia import codex --sessions --session <id>
 ```
 
 Imported assets cover `AGENTS.md`, rules, skills (with support files), agents,
@@ -96,6 +99,27 @@ additively. Project-scoped imports need `/trust` before project hooks, MCP
 servers, and allow rules become active. See the
 [importcompat package page](../packages/importcompat.md) for the conversion
 matrix and merge rules.
+
+### Importing conversation sessions
+
+Add `--sessions` (or `/import --sessions` in the TUI) to also import transcripts:
+
+- `--current` imports the active agent session using its environment ID:
+  `OPENCODE_SESSION_ID` for OpenCode, `CODEX_THREAD_ID`/`CODEX_SESSION_ID` for
+  Codex, and `CLAUDE_SESSION_ID`/`CLAUDE_CODE_SESSION_ID` for Claude Code. The
+  source session does not need to live under the current project directory.
+- `--session <id>` imports one specific source session by ID.
+- Without either flag, `--sessions` imports up to `--limit N` (default 20) recent
+  sessions whose source project directory matches the current project.
+
+Imported sessions are created in the current San project store and appear in
+`/resume`. User and assistant text is preserved, completed OpenCode compaction
+summaries become native `context.compact` boundaries, and source tool/reasoning
+blocks and machine/system notices are skipped. Re-importing the same source
+session is skipped with a warning. OpenCode sessions are read read-only from
+`opencode.db` under `$XDG_DATA_HOME/opencode` (or `~/.local/share/opencode`);
+Codex rollouts come from `$CODEX_HOME/sessions` and `archived_sessions`; Claude
+transcripts come from `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR`).
 
 See [Testing slash commands](../operations/command-testing.md#slash-commands) for package tests and interactive checks.
 

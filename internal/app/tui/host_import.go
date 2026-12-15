@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -24,7 +25,7 @@ func (h *Host) handleImportCommand(args string) {
 		h.addNotice(chat.NoticeWarning, err.Error()+"\n"+importcompat.Usage)
 		return
 	}
-	h.runImport(req.Options.Source, req.Options.Scope, req.Options.Force, req.DryRun)
+	h.runImport(req)
 }
 
 func (h *Host) openImportSourcePanel() {
@@ -73,45 +74,73 @@ func (h *Host) openImportSourcePanel() {
 		Hints:          "↑/↓ navigate · Enter import · Esc cancel",
 		OnAction: func(row overlay.ListRow, _ string) {
 			h.dismissOverlay()
-			h.runImport(importcompat.Source(row.ID), importcompat.ScopeBoth, false, false)
+			h.runImport(importcompat.Request{Options: importcompat.Options{
+				Source: importcompat.Source(row.ID),
+				Scope:  importcompat.ScopeBoth,
+			}})
 		},
 		OnCancel: h.dismissOverlay,
 	})
 	h.showStandardCard(panel)
 }
 
-func (h *Host) runImport(source importcompat.Source, scope importcompat.Scope, force, dryRun bool) {
-	plan, err := importcompat.PlanImport(importcompat.Options{
-		Source:  source,
-		Scope:   scope,
-		WorkDir: h.cwd,
-		Force:   force,
-	})
+func (h *Host) runImport(req importcompat.Request) {
+	opts := req.Options
+	opts.WorkDir = h.cwd
+	plan, err := importcompat.PlanImport(opts)
 	if err != nil {
 		h.addNotice(chat.NoticeError, "Import failed: "+err.Error())
 		return
 	}
-	summary := plan.Summary()
-	if dryRun {
-		msg := "Import dry run — nothing written.\n" + summary
+	if req.DryRun {
+		msg := "Import dry run — nothing written.\n" + plan.Summary()
 		if files := formatImportFiles(plan, 12); files != "" {
 			msg += fmt.Sprintf("\nWould write %d file(s):\n%s", len(plan.Writes), files)
+		}
+		if len(plan.Sessions) > 0 {
+			msg += fmt.Sprintf("\nWould import %d session(s):\n%s", len(plan.Sessions), strings.Join(plan.SessionLines(12), "\n"))
 		}
 		h.addNotice(chat.NoticeInfo, msg)
 		return
 	}
-	if len(plan.Writes) == 0 {
-		h.addNotice(chat.NoticeInfo, summary)
+	if len(plan.Writes) == 0 && len(plan.Sessions) == 0 {
+		h.addNotice(chat.NoticeInfo, plan.Summary())
 		return
 	}
-	if err := plan.Apply(); err != nil {
-		h.addNotice(chat.NoticeError, "Import failed: "+err.Error())
-		return
+	filesWritten := len(plan.Writes)
+	if filesWritten > 0 {
+		if err := plan.Apply(); err != nil {
+			h.addNotice(chat.NoticeError, "Import failed: "+err.Error())
+			return
+		}
 	}
-	h.reloadAfterImport()
-	msg := summary + fmt.Sprintf("\nWrote %d file(s):\n%s", len(plan.Writes), formatImportFiles(plan, 12))
-	if scope != importcompat.ScopeUser && !setting.IsWorkspaceTrusted(h.cwd) {
+	var sessionResult importcompat.SessionImportResult
+	if len(plan.Sessions) > 0 {
+		sessionResult, err = plan.ApplySessions(context.Background(), h.cwd)
+		if err != nil {
+			h.addNotice(chat.NoticeError, "Import sessions failed: "+err.Error())
+			return
+		}
+	}
+	if filesWritten > 0 {
+		h.reloadAfterImport()
+	}
+	msg := plan.Summary()
+	if filesWritten > 0 {
+		msg += fmt.Sprintf("\nWrote %d file(s):\n%s", filesWritten, formatImportFiles(plan, 12))
+	}
+	if len(plan.Sessions) > 0 {
+		msg += fmt.Sprintf("\nSessions: %d imported, %d skipped.", sessionResult.Imported, sessionResult.Skipped)
+		if sessionResult.Imported > 0 {
+			msg += " Use /resume to open them."
+		}
+	}
+	if filesWritten > 0 && opts.Scope != importcompat.ScopeUser && !setting.IsWorkspaceTrusted(h.cwd) {
 		msg += "\nProject files are written; run /trust to activate project hooks, MCP servers, and permission rules."
+	}
+	if filesWritten == 0 && sessionResult.Imported == 0 {
+		h.addNotice(chat.NoticeInfo, msg)
+		return
 	}
 	h.addNotice(chat.NoticeSuccess, msg)
 }

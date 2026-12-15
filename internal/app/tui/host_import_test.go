@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,5 +104,63 @@ Help inspect the code.
 	screen = strings.Join(ht.ScreenLines(), "\n")
 	if !strings.Contains(screen, "unknown scope") || !strings.Contains(screen, "Usage: /import") {
 		t.Fatalf("invalid import option notice missing:\n%s", screen)
+	}
+}
+
+func createTUIImportOpenCodeDB(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	for _, stmt := range []string{
+		`CREATE TABLE session_v2 (id text PRIMARY KEY, title text, directory text, time_created integer NOT NULL, time_updated integer NOT NULL)`,
+		`CREATE TABLE session_message (id text PRIMARY KEY, session_id text NOT NULL, type text NOT NULL, seq integer NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL, data text NOT NULL)`,
+		`INSERT INTO session_v2 (id, title, directory, time_created, time_updated) VALUES ('ses_ui', 'UI Session', '/somewhere/else', 1700000000000, 1700000100000)`,
+		`INSERT INTO session_message (id, session_id, type, seq, time_created, time_updated, data) VALUES ('u1', 'ses_ui', 'user', 1, 1700000001000, 1700000001000, '{"text":"hello from ui test"}')`,
+		`INSERT INTO session_message (id, session_id, type, seq, time_created, time_updated, data) VALUES ('a1', 'ses_ui', 'assistant', 2, 1700000200000, 1700000200000, '{"model":{"id":"m","providerID":"p"},"content":[{"type":"text","text":"ui answer"}]}')`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatalf("fixture: %v", err)
+		}
+	}
+}
+
+func TestHostImportCommandSessionsCurrent(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("OPENCODE_SESSION_ID", "ses_ui")
+	secret.ResetDefault()
+	t.Cleanup(secret.ResetDefault)
+	createTUIImportOpenCodeDB(t, filepath.Join(home, ".local", "share", "opencode", "opencode.db"))
+
+	h, ht := newTestHost(t, 100, 32)
+
+	h.Submit("/import opencode --sessions --current --dry-run")
+	h.Engine().RenderNow()
+	screen := strings.Join(ht.ScreenLines(), "\n")
+	if !strings.Contains(screen, "Would import 1 session") || !strings.Contains(screen, "UI Session") {
+		t.Fatalf("dry-run session preview missing:\n%s", screen)
+	}
+
+	h.Submit("/import opencode --sessions --current")
+	h.Engine().RenderNow()
+	screen = strings.Join(ht.ScreenLines(), "\n")
+	if !strings.Contains(screen, "Sessions: 1 imported") || !strings.Contains(screen, "Use /resume") {
+		t.Fatalf("session import notice missing:\n%s", screen)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".san", "projects")); err != nil {
+		t.Fatalf("session store was not created: %v", err)
+	}
+
+	h.Submit("/import opencode --sessions --current")
+	h.Engine().RenderNow()
+	screen = strings.Join(ht.ScreenLines(), "\n")
+	if !strings.Contains(screen, "0 imported, 1 skipped") {
+		t.Fatalf("repeat import should skip existing session:\n%s", screen)
 	}
 }
