@@ -188,6 +188,91 @@ func (t Tree) SnapshotAt(seq uint64) (Projection, error) {
 	return t.projection.SnapshotAt(seq)
 }
 
+// UndoTarget returns the branch head before the most recent user prompt on the
+// active path and the number of active messages that reverts. ok is false when
+// the active path has no user prompt. Accepted input is anchored at its
+// acceptance event so both the accepted envelope and its consumed copy leave
+// the active branch.
+func (t Tree) UndoTarget() (head uint64, reverted int, ok bool) {
+	path := t.Path(t.Head())
+	for i := len(path) - 1; i >= 0; i-- {
+		e := path[i]
+		payload, isAppend := e.Payload.(*MessageAppendPayload)
+		if !isAppend || !hasUndoableUserPrompt(payload.Messages) {
+			continue
+		}
+		anchorSeq := e.Seq
+		if e.Source != nil && e.Source.Session == "" {
+			if src, exists := t.nodes[e.Source.Seq]; exists {
+				if sp, isAppend := src.Event.Payload.(*MessageAppendPayload); isAppend && sp.Accepted {
+					anchorSeq = src.Seq
+				}
+			}
+		}
+		node, exists := t.nodes[anchorSeq]
+		if !exists || node.Parent == 0 {
+			continue
+		}
+		if _, exists := t.nodes[node.Parent]; !exists {
+			continue
+		}
+		target, err := t.projection.SnapshotAt(node.Parent)
+		if err != nil {
+			continue
+		}
+		removed := len(t.projection.Messages()) - len(target.Messages())
+		if removed < 0 {
+			removed = 0
+		}
+		return node.Parent, removed, true
+	}
+	return 0, 0, false
+}
+
+// AbandonedToolCallIDs returns the tool call IDs belonging to events strictly
+// after target on the path from from, in chronological first-seen order.
+// Reverting that path should restore snapshots for these IDs in reverse order.
+func (t Tree) AbandonedToolCallIDs(from, target uint64) []string {
+	events := t.Abandoned(from, target)
+	if len(events) == 0 {
+		return nil
+	}
+	seen := map[string]bool{}
+	var ids []string
+	add := func(id string) {
+		if id == "" || seen[id] {
+			return
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	for _, event := range events {
+		switch payload := event.Payload.(type) {
+		case *MessageAppendPayload:
+			for _, msg := range payload.Messages {
+				for _, call := range msg.ToolCalls() {
+					add(call.ID)
+				}
+				for _, result := range msg.ToolResults() {
+					add(result.ToolCallID)
+				}
+			}
+		case *ToolFinishPayload:
+			add(payload.CallID)
+		}
+	}
+	return ids
+}
+
+func hasUndoableUserPrompt(messages []ai.Message) bool {
+	for _, m := range messages {
+		if m.Role == ai.RoleUser && len(m.ToolResults()) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // ResolveTarget maps a selected tree node to its navigation destination.
 // Selecting a non-tool-result user message targets its parent and returns the
 // prompt text for the editor; selecting any other node targets that node with

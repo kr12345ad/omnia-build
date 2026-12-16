@@ -78,8 +78,14 @@ func Build(scope core.Scope, opts ...Option) core.System {
 	return sys
 }
 
-// CompactPrompt returns the built-in prompt for a one-shot compaction call.
+// CompactPrompt returns the built-in prompt for a standalone compaction call
+// over a flattened transcript.
 func CompactPrompt() string { return cachedCompact }
+
+// CompactInPlacePrompt returns the instruction appended to a conversation for
+// prefix-preserving compaction. It keeps the main system prompt and tool
+// schemas in place so the provider can serve the conversation from cache.
+func CompactInPlacePrompt() string { return cachedCompactInPlace }
 
 // ResolveCompactPrompt uses the selected prompt or falls back to CompactPrompt.
 func ResolveCompactPrompt(policy func() core.CompactionPolicy) string {

@@ -360,6 +360,25 @@ func (s *Runtime) Tools() *core.Tools {
 	return s.run.agent.Tools()
 }
 
+// ProjectRequestMessages returns the exact messages the running agent would
+// send for msgs (provider adaptation and request-only context included), or
+// nil when no agent is active. retry freezes the last request's inserts.
+func (s *Runtime) ProjectRequestMessages(messages []core.Message, retry bool) []core.Message {
+	s.mu.RLock()
+	run := s.run
+	s.mu.RUnlock()
+	if run == nil {
+		return nil
+	}
+	projector, ok := run.agent.(interface {
+		ProjectRequest([]core.Message, bool) []core.Message
+	})
+	if !ok {
+		return nil
+	}
+	return projector.ProjectRequest(slices.Clone(messages), retry)
+}
+
 // ParentToolSource binds worker launches to their owner's catalogue. A Flow can
 // start before the first main turn; in that case use the host's startup catalogue.
 // Never borrow a replacement session's running tools.

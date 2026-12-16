@@ -18,7 +18,9 @@ San keeps the start of each request unchanged when it can, so the provider can r
 | `system` | **Agent instructions** (identity, behavior, San's rules) and the **static environment** (platform, shell). A Persona can add guidance but cannot remove San's base rules. |
 | `messages` | User input, assistant replies, tool results, and reminders (volatile `date`/`cwd`, project instructions, skill descriptions, recalled note previews). |
 
-In main sessions, `date` and `cwd` travel as `environment` reminders rather than in `system`, so directory changes and midnight rollovers do not invalidate the cached prefix (subagents still carry them in their own `system`). Check Git branch and status on demand. Anthropic caches prefixes in `tools → system → messages` order: changing a tool schema can invalidate the rest. Use `cache_read` to verify reuse.
+In both main and subagent sessions, `date` and `cwd` travel as `environment` reminders rather than in `system`, so directory changes and midnight rollovers do not invalidate the cached prefix. Subagent system prompts stay byte-identical for the whole run; a cwd handoff updates tool execution and appends context on the continuation input instead of rewriting the environment section. Check Git branch and status on demand.
+
+Anthropic caches prefixes in `tools → system → messages` order: changing a tool schema can invalidate the rest. Keep tool schemas independent of mutable state: MCP schemas are sorted, the predefined-agent catalog rides in an `agents` reminder instead of the `Agent` tool description, and the TUI waits for the startup MCP auto-connect pass before building the first runtime so the initial request already carries the final tool list. Use `cache_read` to verify reuse.
 
 ## Reminders and hot reload
 
@@ -28,15 +30,19 @@ The SDK's Anthropic driver keeps the block list. Its OpenAI Chat and Responses d
 
 On reload, unchanged reminder text isn't appended again. A new value supersedes the old one; a removal is explicit. Changes apply at the next inference boundary supported by the host, not to a request already in flight. The `<system-reminder>` tag formats the text; it does not confer authority.
 
+Fast Auto Memory recall inserts request-only blocks inside the cacheable prefix. Retained blocks are frozen once sent and never moved or rewritten; new recall batches, and updated previews after an external note edit, append after the native tail instead. That keeps the previous request as a prefix even when a note file changes underneath a running session.
+
 ## Compaction and resume
 
 ```text
 summarize dialogue → commit context.compact → replace active messages → continue
 ```
 
-Auto-compact can run near the [context limit](token-limits.md) or after a provider rejects an oversized request. It keeps up to 20k tokens (capped at a quarter of the effective compaction budget) of the newest complete turns verbatim, summarizes only the older prefix with prompt-cache writes disabled, and attaches fresh reminders before continuing. When no clean turn boundary leaves enough older messages to summarize, it compacts the full conversation. Manual `/compact` summarizes the full conversation so the next user input starts from the summary.
+Auto-compact can run near the [context limit](token-limits.md) or after a provider rejects an oversized request. It keeps up to 20k tokens (capped at a quarter of the effective compaction budget) of the newest complete turns verbatim, summarizes only the older prefix, and attaches fresh reminders before continuing. When no clean turn boundary leaves enough older messages to summarize, it compacts the full conversation. Manual `/compact` summarizes the full conversation so the next user input starts from the summary.
 
-The full transcript stays intact. Resume loads only the active messages, adds any missing or changed reminders, and doesn't rerun old tools. The TUI reports changes to recorded agent instructions, not environment-only changes.
+The default compaction prompt (for main sessions and subagents) is prefix-preserving: the request keeps the main `system` prompt and tool schemas, sends the exact previous-request messages being summarized (provider adaptation and frozen fast-recall inserts included), and appends the compactor instruction as one new user message. The provider reads the old conversation from prompt cache and bills only the instruction plus summary output; the standalone flattened-transcript call is used only when a custom compaction prompt is configured or when the prefixed request does not fit the context window. The model is told not to call tools, and tool choice stays unchanged so the cacheable prefix does not shift. The post-compaction continuation still starts from the new summary and must rebuild that prefix once.
+
+The full transcript stays intact. Resume loads only the active messages, adds any missing or changed reminders, and doesn't rerun old tools. The TUI reports changes to recorded agent instructions, not environment-only changes. Use `/context cache` for the token-weighted, session-wide provider cache hit rate (the status bar shows the same ratio); requests are counted as provider-reported `cache_read / (input + cache_read + cache_write)`. See [Prompt-cache and cost performance](../operations/cache-performance.md) for the measured 97.8% long-session result, cost comparison, and design rationale.
 
 ## Implementation and checks
 

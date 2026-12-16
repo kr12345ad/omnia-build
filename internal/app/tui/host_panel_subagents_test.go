@@ -5,8 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/runtime/mail"
+	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/task"
+	"github.com/genai-io/sdk-go/pkg/ai"
 	"github.com/genai-io/tui-go/term"
 )
 
@@ -97,6 +100,110 @@ func TestSubagentsPanelTreeAndPromptRunning(t *testing.T) {
 	h.Engine().RenderNow()
 	if !strings.Contains(got.Content, "xy") {
 		t.Fatalf("prompt input did not deliver text: %+v", got)
+	}
+}
+
+func TestOpeningSubagentShowsFullSessionViewAndPromptsDirectly(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	h, ht := newTestHost(t, 120, 40)
+	if h.session == nil || h.sessions == nil || h.tasks == nil {
+		t.Fatal("test host missing session services")
+	}
+	ctx := task.WithRunSet(task.WithSessionID(context.Background(), h.session.ID()), h.tasks)
+	cancel := func() {}
+	worker := h.tasks.CreateAgentTask("full-view-task", "Reviewer", "Inspect auth flow", ctx, cancel)
+	t.Cleanup(cancel)
+
+	// Create the native child session with a transcript and a tool call so the
+	// opened view exercises the full chat/tool renderer, not a summary.
+	child, err := h.session.CreateChild(context.Background(), "spawn-call", session.CreateOptions{
+		AgentID:    worker.GetID(),
+		InitialCWD: h.cwd,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendChild := func(events ...session.Event) {
+		t.Helper()
+		if err := child.Append(context.Background(), events...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u := core.UserMessage("Review the auth flow", nil)
+	u.ID = "child-user-1"
+	appendChild(session.Event{Payload: session.MessageAppendPayload{Messages: []ai.Message{u}}})
+	appendChild(undoStartEvent(t, child))
+	start := child.Head()
+	call := core.ToolCall{ID: "child-tool-1", Name: "Bash", Input: `{"command":"go test ./auth"}`}
+	a := core.AssistantMessage("Checking the auth tests.", "", []core.ToolCall{call})
+	a.ID = "child-assistant-1"
+	appendChild(session.Event{Source: &session.EventRef{Seq: start}, Payload: session.MessageAppendPayload{Messages: []ai.Message{a}}})
+	tr := core.ToolResultMessage(core.ToolResult{ToolCallID: call.ID, ToolName: call.Name, Content: ai.TextContent("PASS\nok auth")})
+	tr.ID = "child-tool-result-1"
+	appendChild(session.Event{Payload: session.MessageAppendPayload{Messages: []ai.Message{tr}}})
+
+	h.Submit("/subagents")
+	h.Engine().RenderNow()
+	// Enter on the selected subagent opens the full child-session UI instead
+	// of a detail summary.
+	h.Engine().DispatchEvent(term.KeyEvent{Code: term.KeyEnter})
+	h.Engine().RenderNow()
+	screen := strings.Join(ht.ScreenLines(), "\n")
+	for _, want := range []string{
+		"main session › Reviewer · Inspect auth flow",
+		"esc main session",
+		"Review the auth flow",
+		"Checking the auth tests.",
+		"go test ./auth",
+	} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("subagent view missing %q:\n%s", want, screen)
+		}
+	}
+	if h.subagentFocus == nil || h.subagentFocus.sessionID != child.ID() {
+		t.Fatalf("subagent focus = %+v, want child %s", h.subagentFocus, child.ID())
+	}
+	if h.Engine().Focused() != h.Layout().Composer {
+		t.Fatal("composer should be focused in subagent view")
+	}
+
+	// Tool output expands in place like the main transcript.
+	h.Engine().DispatchEvent(term.KeyEvent{Code: term.KeyRune, Rune: 'e', Mod: term.ModCtrl})
+	h.Engine().RenderNow()
+	if expanded := strings.Join(ht.ScreenLines(), "\n"); !strings.Contains(expanded, "ok auth") {
+		t.Fatalf("expanded subagent tool result missing:\n%s", expanded)
+	}
+
+	// Typing in the focused composer sends directly to the running subagent.
+	var got mail.Message
+	cleanupRoute := mail.Register(worker.GetID(), func(m mail.Message) bool {
+		got = m
+		return true
+	})
+	t.Cleanup(cleanupRoute)
+	for _, r := range "focus on cookies" {
+		h.Engine().DispatchEvent(term.KeyEvent{Code: term.KeyRune, Rune: r})
+	}
+	h.Engine().DispatchEvent(term.KeyEvent{Code: term.KeyEnter})
+	h.Engine().RenderNow()
+	if !strings.Contains(got.Content, "focus on cookies") {
+		t.Fatalf("direct prompt not delivered: %+v", got)
+	}
+	if screen := strings.Join(ht.ScreenLines(), "\n"); !strings.Contains(screen, "focus on cookies") {
+		t.Fatalf("focused view missing optimistic prompt:\n%s", screen)
+	}
+
+	// Esc with an empty prompt returns to the parent transcript.
+	h.Engine().DispatchEvent(term.KeyEvent{Code: term.KeyEscape})
+	h.Engine().RenderNow()
+	if h.subagentFocus != nil {
+		t.Fatal("Esc did not exit subagent focus")
+	}
+	if screen := strings.Join(ht.ScreenLines(), "\n"); strings.Contains(screen, "esc main session") {
+		t.Fatalf("subagent bar remained after exiting focus:\n%s", screen)
+	}
+	if h.Layout().SubagentBar.Visible() {
+		t.Fatal("subagent bar should be hidden after exiting focus")
 	}
 }
 

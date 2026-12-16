@@ -242,7 +242,7 @@ rebuild.
 |---|---|---|
 | system prompt | immediate | `SwapPersona(sys)` → replaces parts by name |
 | skills (in-memory) | immediate | registry overlay + `RequeueSystemReminders()` |
-| subagent allow-list | enforcement immediate; prompt listing next rebuild | registry allow-list gates spawns live; the agents directory re-renders on the next `buildAgent` |
+| subagent allow-list | enforcement immediate; prompt listing next message | registry allow-list gates spawns live; the `agents` reminder re-renders on the next user message |
 | tools / permissions | next agent rebuild | recomputed overlay read at the next `buildAgent` |
 
 The UI tells the user which parts went live and which await a rebuild, so a

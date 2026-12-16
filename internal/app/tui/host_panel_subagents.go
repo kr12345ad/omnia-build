@@ -138,12 +138,6 @@ func subagentLabel(info task.TaskInfo) string {
 func (h *Host) buildSubagentRows() []overlay.ListRow {
 	tasks := h.subagentTasks()
 	roots := buildSubagentTree(tasks)
-	childrenByParent := make(map[string][]string)
-	for _, info := range tasks {
-		if info.ParentAgentTaskID != "" {
-			childrenByParent[info.ParentAgentTaskID] = append(childrenByParent[info.ParentAgentTaskID], info.ID)
-		}
-	}
 	var rows []overlay.ListRow
 	var visit func(nodes []*subagentTreeNode, ancestor string, depth int)
 	visit = func(nodes []*subagentTreeNode, ancestor string, depth int) {
@@ -185,7 +179,6 @@ func (h *Host) buildSubagentRows() []overlay.ListRow {
 				descParts = append(descParts, fmt.Sprintf("%d %s", kids, childWord))
 			}
 			row.Description = strings.Join(descParts, " · ")
-			row.DetailBody = h.subagentDetail(info, depth, childrenByParent[info.ID])
 			rows = append(rows, row)
 			visit(node.children, childAncestor, depth+1)
 		}
@@ -194,6 +187,8 @@ func (h *Host) buildSubagentRows() []overlay.ListRow {
 	return rows
 }
 
+// subagentDetail retains the legacy text description helper used by tests and
+// callers that request a compact summary outside the interactive child view.
 func (h *Host) subagentDetail(info task.TaskInfo, depth int, children []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Subagent %s\n", info.ID)
@@ -256,22 +251,21 @@ func (h *Host) openSubagentsPanel() {
 	}
 	var panel *overlay.ListPanel
 	panel = overlay.NewListPanel(rows, overlay.ListPanelOptions{
-		Glyph:             "⑂",
-		Title:             "Subagents",
-		Tagline:           fmt.Sprintf("%d agent(s) · tree view · live", len(rows)),
-		Searchable:        true,
-		ShowStatusDot:     true,
-		ShowInlineDesc:    true,
-		OpenDetailOnEnter: true,
-		SearchHint:        "Filter subagents...",
-		EmptyMessage:      "No subagents match",
-		Hints:             "↑/↓ navigate · Enter details · Ctrl+P prompt · Ctrl+X stop · Esc close",
-		Shortcuts:         map[rune]string{'p': "prompt", 'x': "stop"},
-		ConfirmActions:    map[string]string{"stop": "stop"},
+		Glyph:          "⑂",
+		Title:          "Subagents",
+		Tagline:        fmt.Sprintf("%d agent(s) · tree view · live", len(rows)),
+		Searchable:     true,
+		ShowStatusDot:  true,
+		ShowInlineDesc: true,
+		SearchHint:     "Filter subagents...",
+		EmptyMessage:   "No subagents match",
+		Hints:          "↑/↓ navigate · Enter open · Ctrl+P prompt · Ctrl+X stop · Esc close",
+		Shortcuts:      map[rune]string{'p': "prompt", 'x': "stop"},
+		ConfirmActions: map[string]string{"stop": "stop"},
 		OnAction: func(row overlay.ListRow, key string) {
 			switch key {
-			case "prompt":
-				h.openSubagentPrompt(row.ID)
+			case "enter", "prompt":
+				h.openSubagentSession(row.ID)
 			case "stop":
 				if err := h.stopSubagentTask(row.ID); err != nil {
 					panel.SetStatus(err.Error(), true)

@@ -2,6 +2,7 @@ package subagent
 
 import (
 	"context"
+	"iter"
 	"strings"
 	"testing"
 
@@ -51,7 +52,9 @@ func TestSubagentCompactionRetainsChildWriterAndOriginalTask(t *testing.T) {
 	if err := child.Append(t.Context(), session.Event{Payload: session.MessageAppendPayload{Messages: messages}}); err != nil {
 		t.Fatal(err)
 	}
-	compact := subagentCompactFunc(llm.NewClient(summaryProvider{}, "m", 0), task, child, nil)
+	compact := subagentCompactFunc(subagentCompactOptions{
+		client: llm.NewClient(summaryProvider{}, "m", 0), task: task, owner: child,
+	})
 	result, err := compact(t.Context(), messages)
 	if err != nil {
 		t.Fatal(err)
@@ -78,11 +81,50 @@ func TestSubagentCompactionRetainsChildWriterAndOriginalTask(t *testing.T) {
 
 // A compacted subagent keeps its task word for word, not as the summarizer's
 // paraphrase — and exactly once, however many times it is compacted.
+func TestSubagentCompactionReusesConversationPrefix(t *testing.T) {
+	var req *ai.Request
+	driver := aitest.New(func(ctx context.Context, r *ai.Request) iter.Seq2[ai.Delta, error] {
+		copyReq := *r
+		req = &copyReq
+		return aitest.Says("summary")(ctx, r)
+	})
+	tools := []core.ToolSchema{{Name: "Read", Description: "read"}}
+	systemPrompt := func() string { return "SUBAGENT SYSTEM" }
+	compact := subagentCompactFunc(subagentCompactOptions{
+		client: llm.NewClient(summaryProvider{driver}, "m", 0), task: "task",
+		system: systemPrompt, tools: func() []core.ToolSchema { return tools },
+	})
+	msgs := []core.Message{core.UserMessage("first", nil), core.UserMessage("second", nil), core.UserMessage("third", nil)}
+	if _, err := compact(t.Context(), msgs); err != nil {
+		t.Fatal(err)
+	}
+	if req == nil {
+		t.Fatal("no compaction request")
+	}
+	if req.System != "SUBAGENT SYSTEM" || len(req.Tools) != len(tools) || req.CacheRetention == ai.CacheNone {
+		t.Fatalf("compaction did not keep prefix: system=%q tools=%d cache=%q", req.System, len(req.Tools), req.CacheRetention)
+	}
+	if len(req.Messages) != len(msgs)+1 {
+		t.Fatalf("messages=%d want %d", len(req.Messages), len(msgs)+1)
+	}
+	for i := range msgs {
+		if req.Messages[i].Text() != msgs[i].Text() {
+			t.Fatalf("prefix[%d]=%q want %q", i, req.Messages[i].Text(), msgs[i].Text())
+		}
+	}
+	if !strings.Contains(req.Messages[len(msgs)].Text(), "internal continuation briefing") {
+		t.Fatalf("instruction missing: %q", req.Messages[len(msgs)].Text())
+	}
+}
+
 func TestSubagentCompactionKeepsTaskVerbatim(t *testing.T) {
 	const task = "Audit internal/llm for unchecked errors; report file:line only."
 	driver := aitest.Always(aitest.Says("did steps 1-3"))
 	var policy core.CompactionPolicy
-	compact := subagentCompactFunc(llm.NewClient(summaryProvider{driver}, "m", 0), task, nil, func() core.CompactionPolicy { return policy })
+	compact := subagentCompactFunc(subagentCompactOptions{
+		client: llm.NewClient(summaryProvider{driver}, "m", 0), task: task,
+		policy: func() core.CompactionPolicy { return policy },
+	})
 
 	msgs := []core.Message{core.UserMessage(task, nil), core.UserMessage("progress", nil)}
 	for round := 1; round <= 2; round++ {

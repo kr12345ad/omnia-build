@@ -4,8 +4,8 @@
 //   - COLOR THEME — light / dark / auto. Applied live and persisted to the
 //     user-level settings file.
 //
-//   - STATUS BAR — independent context-usage and Git-information toggles.
-//     Both default off; left/right previews Off/On, Enter applies the row.
+//   - STATUS BAR — context-usage toggle. Left/right previews Off/On, Enter
+//     applies the row.
 //
 //   - THINKING — full / collapsed / hidden. How the model's reasoning is
 //     drawn. Full by default (the reasoning streams as before); collapsed
@@ -47,11 +47,6 @@ type ContextBarSavedMsg struct {
 	On bool
 }
 
-// GitBarSavedMsg is emitted after persisting the Git-bar on/off choice.
-type GitBarSavedMsg struct {
-	On bool
-}
-
 // ThinkingDisplaySavedMsg is emitted after the appearance panel persists the
 // reasoning-display choice so the app can update its live render flag, refresh
 // its settings handle, and show a confirmation. The value is already written to
@@ -77,7 +72,6 @@ type appearanceKind int
 const (
 	kindTheme appearanceKind = iota
 	kindContextBar
-	kindGitBar
 	kindThinkingDisplay
 	kindBashPreview
 	kindAgentPreview
@@ -93,7 +87,7 @@ type appearanceOption struct {
 	label           string
 	desc            string
 	theme           string // kindTheme: the theme value to apply
-	barOn           bool   // kindContextBar / kindGitBar: the on/off value to apply
+	barOn           bool   // kindContextBar: the on/off value to apply
 	thinkingDisplay string // kindThinkingDisplay: the display mode to apply
 	previewLines    int    // kindBashPreview: the line count to apply
 }
@@ -107,7 +101,6 @@ func appearanceOptions() []appearanceOption {
 		{section: "COLOR THEME", kind: kindTheme, label: "Light", desc: "Light background terminal", theme: "light"},
 		{section: "COLOR THEME", kind: kindTheme, label: "Auto", desc: "Match terminal appearance automatically", theme: "auto"},
 		{section: "STATUS BAR", kind: kindContextBar, label: "Context usage", desc: "Visual context meter"},
-		{section: "STATUS BAR", kind: kindGitBar, label: "Git information", desc: "Branch, repository and changes"},
 		{section: "THINKING", kind: kindThinkingDisplay, label: "Full", desc: "Draw the reasoning as it streams", thinkingDisplay: setting.ThinkingDisplayFull},
 		{section: "THINKING", kind: kindThinkingDisplay, label: "Collapsed", desc: "One line, \"Thought for 3.2s\" — no reasoning body", thinkingDisplay: setting.ThinkingDisplayCollapsed},
 		{section: "THINKING", kind: kindThinkingDisplay, label: "Hidden", desc: "Draw nothing at all, not even \"Thought for 3.2s\"", thinkingDisplay: setting.ThinkingDisplayHidden},
@@ -127,7 +120,6 @@ type appearancePanel struct {
 	// from its baseline.
 	themeBaseline        string
 	barBaseline          bool
-	gitBarBaseline       bool
 	thinkingBaseline     string
 	bashPreviewBaseline  int
 	agentPreviewBaseline int
@@ -147,7 +139,6 @@ func (p *appearancePanel) Enter() {
 	p.options = appearanceOptions()
 	p.themeBaseline = "auto"
 	p.barBaseline = false
-	p.gitBarBaseline = false
 	p.thinkingBaseline = setting.DefaultThinkingDisplay
 	p.bashPreviewBaseline = setting.DefaultBashPreviewLines
 	p.agentPreviewBaseline = setting.DefaultAgentPreviewLines
@@ -157,7 +148,6 @@ func (p *appearancePanel) Enter() {
 				p.themeBaseline = data.Theme
 			}
 			p.barBaseline = data.ShowContextBar()
-			p.gitBarBaseline = data.ShowGitBar()
 			p.thinkingBaseline = data.ThinkingDisplayMode()
 			p.bashPreviewBaseline = data.BashPreviewLineCount()
 			p.agentPreviewBaseline = data.AgentPreviewLineCount()
@@ -237,13 +227,6 @@ func (p *appearancePanel) apply(opt appearanceOption) (tea.Cmd, bool) {
 		}
 		p.barBaseline = opt.barOn
 		return func() tea.Msg { return ContextBarSavedMsg{On: opt.barOn} }, true
-	case kindGitBar:
-		if err := setting.SaveGitBar(opt.barOn); err != nil {
-			p.saveErr = err
-			return nil, false
-		}
-		p.gitBarBaseline = opt.barOn
-		return func() tea.Msg { return GitBarSavedMsg{On: opt.barOn} }, true
 	case kindThinkingDisplay:
 		if err := setting.SaveThinkingDisplay(opt.thinkingDisplay); err != nil {
 			p.saveErr = err
@@ -321,8 +304,6 @@ func (p *appearancePanel) isCurrent(opt appearanceOption) bool {
 	switch opt.kind {
 	case kindContextBar:
 		return opt.barOn == p.barBaseline
-	case kindGitBar:
-		return opt.barOn == p.gitBarBaseline
 	case kindThinkingDisplay:
 		return opt.thinkingDisplay == p.thinkingBaseline
 	case kindBashPreview:

@@ -1,0 +1,23 @@
+You are now writing an internal continuation briefing for the conversation above. The original system prompt and tools remain in this request only so the provider can reuse the conversation's cached prefix: do not call tools, do not continue the assistant's normal task, and reply with the briefing text only.
+
+Write a briefing that lets the assistant continue seamlessly — as if the conversation never broke.
+
+Write a briefing with these sections (omit empty ones):
+
+## Current Task
+What the user wants done right now. Be specific: include file paths, function names, error messages.
+
+## Progress
+What has been completed so far. List concrete changes (files modified, functions added/removed, tests passing/failing).
+
+## Key Context
+Latest user decisions, scoped approvals, accepted known issues, active constraints, relevant patterns, and failures. Mark superseded constraints or blockers; retain only what affects next steps.
+
+## Open Items
+Remaining work, unresolved questions, or blockers. Order by priority.
+
+Rules:
+- Write for the assistant, not the user. This is an internal briefing.
+- Preserve file paths, line numbers, error messages, and code identifiers exactly.
+- Omit greetings, acknowledgments, and reasoning that led to already-completed work.
+- Be concise but never drop information the assistant would need to continue.

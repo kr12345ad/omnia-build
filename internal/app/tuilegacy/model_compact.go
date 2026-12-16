@@ -124,7 +124,7 @@ func (m *model) BuildCompactRequest(focus, trigger string) runtime.CompactReques
 			preCompact = m.pendingCompaction.runPreCompact(preCompact)
 		}
 	}
-	return runtime.CompactRequest{
+	compactReq := runtime.CompactRequest{
 		Ctx:    ctx,
 		Client: client,
 		// Summarization runs on the active model, so the chain has to clear the
@@ -138,6 +138,16 @@ func (m *model) BuildCompactRequest(focus, trigger string) runtime.CompactReques
 		Completion:   recording,
 		Err:          requestErr,
 	}
+	if m.features.Agent != nil && requestErr == nil && len(messages) >= core.MinMessagesToCompact {
+		if sys, tools := m.features.Agent.System(), m.features.Agent.Tools(); sys != nil && tools != nil {
+			compactReq.SystemPrompt = sys.Prompt()
+			compactReq.Tools = tools.Schemas()
+			if projected := m.features.Agent.ProjectRequestMessages(native, true); projected != nil {
+				compactReq.RequestMessages = projected
+			}
+		}
+	}
+	return compactReq
 }
 
 // OnCompactEnd clears automatic progress on both success and failure. A failed

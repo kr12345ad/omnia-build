@@ -38,6 +38,14 @@ func (h *Host) Submit(raw string) {
 	h.layout.Composer.AddHistory(text)
 	h.layout.Composer.SetText("")
 
+	// While focused on a subagent session, plain prompts go directly to that
+	// subagent's composer target instead of the parent conversation; slash
+	// commands still dispatch through the normal command handler.
+	if h.subagentFocus != nil && !strings.HasPrefix(text, "/") {
+		h.submitSubagentPrompt(text)
+		return
+	}
+
 	if isExitRequest(text) {
 		h.engine.Stop()
 		return
@@ -200,6 +208,14 @@ func (h *Host) dispatchSyntheticTurn(prompt, display string, completion *session
 
 // Interrupt cancels the active turn, autopilot decision, or manual compaction.
 func (h *Host) Interrupt() {
+	// Esc in a focused child session returns to the parent when its prompt is
+	// empty; text in the prompt keeps Esc inert, matching OpenCode.
+	if h.subagentFocus != nil {
+		if h.layout == nil || h.layout.Composer == nil || h.layout.Composer.Text() == "" {
+			h.exitSubagentFocus()
+		}
+		return
+	}
 	if h.compacting && h.compactCancel != nil {
 		h.compactCancel()
 		h.compactCancel = nil
@@ -252,8 +268,11 @@ func (h *Host) ensureRuntime() error {
 			h.syncAutoSkill()
 			return nil
 		}
+		h.awaitMCPReady(context.Background())
 		h.stopPumps()
 		_ = h.runtime.Stop(context.Background())
+	} else {
+		h.awaitMCPReady(context.Background())
 	}
 	h.reconfigureAgentTool()
 	h.rebuildAutopilotJudge()
@@ -664,11 +683,11 @@ func (h *Host) recordInferenceUsage(resp *ai.Response) {
 		return
 	}
 	h.contextTokens = resp.Usage.Total()
-	h.cacheUsage = contextpack.Usage{
+	h.cacheUsage.Add(contextpack.Usage{
 		InputTokens:      resp.Usage.Input,
 		CacheReadTokens:  resp.Usage.CacheRead,
 		CacheWriteTokens: resp.Usage.CacheWrite,
-	}
+	})
 	if h.currentModel != nil {
 		if c, ok := llm.EstimateCost(h.currentModel.Provider, h.currentModel.AuthMethod, h.currentModel.ModelID, resp.Usage); ok {
 			h.cost = h.cost.Add(c)
@@ -710,9 +729,6 @@ func (h *Host) finishStreaming(stopErr error, result core.Result, flowOwned bool
 		h.maybeCaptureRecipe()
 	}
 	h.refreshSubscriptionUsageAfterTurn()
-	if h.showGitBar {
-		h.pollGitBarAsync()
-	}
 	if flowOwned || h.flowMainCapturing() {
 		h.startFlowMainNode()
 		return

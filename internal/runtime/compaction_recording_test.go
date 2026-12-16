@@ -227,7 +227,7 @@ func TestBuiltAgentRecordsAutomaticCompaction(t *testing.T) {
 	}
 }
 
-func TestAutoCompactionKeepsRecentTurnsAndDisablesCacheWrites(t *testing.T) {
+func TestAutoCompactionKeepsRecentTurnsAndReusesCachedPrefix(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	store, err := session.OpenStore(t.Context(), t.TempDir())
 	if err != nil {
@@ -264,12 +264,16 @@ func TestAutoCompactionKeepsRecentTurnsAndDisablesCacheWrites(t *testing.T) {
 	}
 
 	var compactCache ai.CacheRetention
-	var compactPrompt string
+	var compactSystem string
+	var compactTools int
+	var compactMessages []ai.Message
 	var nextMessages []ai.Message
 	driver := aitest.New(
 		func(ctx context.Context, r *ai.Request) iter.Seq2[ai.Delta, error] {
 			compactCache = r.CacheRetention
-			compactPrompt = r.Messages[0].Text()
+			compactSystem = r.System
+			compactTools = len(r.Tools)
+			compactMessages = r.Messages
 			return aitest.Replies(ai.Response{Content: ai.TextContent("condensed older turns")})(ctx, r)
 		},
 		func(ctx context.Context, r *ai.Request) iter.Seq2[ai.Delta, error] {
@@ -277,14 +281,15 @@ func TestAutoCompactionKeepsRecentTurnsAndDisablesCacheWrites(t *testing.T) {
 			return aitest.Says("continued")(ctx, r)
 		},
 	)
-	ag, gate, err := buildAgent(BuildParams{
+	params := BuildParams{
 		Provider: compactRecordingProvider{driver}, ModelID: "model", MaxTokens: 64,
 		CompactionPolicy: func() core.CompactionPolicy { return core.CompactionPolicy{TokensK: 1} },
 		PermissionRules: func(string, map[string]any) PermDecisionResult {
 			return PermDecisionResult{Decision: perm.Reject, By: session.ByConfig}
 		},
 		CWD: t.TempDir(), Recording: owner,
-	}, withoutOutbox())
+	}
+	ag, gate, err := buildAgent(params, withoutOutbox())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,11 +300,26 @@ func TestAutoCompactionKeepsRecentTurnsAndDisablesCacheWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if compactCache != ai.CacheNone {
-		t.Fatalf("compaction CacheRetention = %q, want %q", compactCache, ai.CacheNone)
+	if compactCache == ai.CacheNone {
+		t.Fatal("default compaction must allow provider prompt caching")
 	}
-	if strings.Contains(compactPrompt, "latest user question") {
-		t.Fatalf("compaction prompt should exclude kept recent turn: %q", compactPrompt)
+	if compactSystem != params.System().Prompt() {
+		t.Fatalf("compaction did not keep the main system prompt: %q", compactSystem)
+	}
+	if compactTools != len(params.ToolSchemas()) {
+		t.Fatalf("compaction tools = %d, want %d", compactTools, len(params.ToolSchemas()))
+	}
+	if len(compactMessages) != len(older)+1 {
+		t.Fatalf("compaction messages = %d, want %d prefix + instruction", len(compactMessages), len(older))
+	}
+	for i := range older {
+		if compactMessages[i].Text() != older[i].Text() {
+			t.Fatalf("compaction prefix[%d] = %q, want %q", i, compactMessages[i].Text(), older[i].Text())
+		}
+	}
+	instruction := compactMessages[len(compactMessages)-1].Text()
+	if !strings.Contains(instruction, "internal continuation briefing") || strings.Contains(instruction, "latest user question") {
+		t.Fatalf("compaction instruction missing or included kept turn: %q", instruction)
 	}
 	if len(nextMessages) != 2 || !strings.Contains(nextMessages[0].Text(), "condensed older turns") ||
 		nextMessages[1].Text() != "latest user question" {

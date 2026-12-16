@@ -108,12 +108,11 @@ type Layout struct {
 	Tracker     *chat.Tracker
 	Suggestions *chat.Suggestions
 	Wait        *chat.WaitIndicator
+	SubagentBar *chat.SubagentBar
 	PromptSlot  *PromptSlot
 	Composer    *chat.Composer
 	StatusBar   *chat.StatusBar
-	GitBar      *chat.GitBar
 
-	showGitBar  bool
 	hideTracker bool
 }
 
@@ -131,11 +130,11 @@ func newLayout(welcome *chat.Welcome, composerOpts chat.ComposerOptions) *Layout
 	tracker := chat.NewTracker()
 	suggestions := chat.NewSuggestions()
 	wait := chat.NewWaitIndicator()
+	subagentBar := chat.NewSubagentBar()
 	promptSlot := &PromptSlot{}
 	composerOpts.Suggestions = suggestions
 	composer := chat.NewComposer(composerOpts)
 	statusBar := chat.NewStatusBar()
-	gitBar := chat.NewGitBar()
 
 	l := &Layout{
 		Transcript:  transcript,
@@ -145,10 +144,10 @@ func newLayout(welcome *chat.Welcome, composerOpts chat.ComposerOptions) *Layout
 		Tracker:     tracker,
 		Suggestions: suggestions,
 		Wait:        wait,
+		SubagentBar: subagentBar,
 		PromptSlot:  promptSlot,
 		Composer:    composer,
 		StatusBar:   statusBar,
-		GitBar:      gitBar,
 	}
 
 	queueVisible := func(_ term.Size) bool {
@@ -175,6 +174,9 @@ func newLayout(welcome *chat.Welcome, composerOpts chat.ComposerOptions) *Layout
 		tui.Flex(wait, tui.Shrink(1), tui.MinSize(0), tui.Visible(func(vp term.Size) bool {
 			return !promptSlot.Active() && wait.Visible(trackerVisible(vp), queueVisible(vp))
 		})),
+		tui.Flex(subagentBar, tui.Shrink(1), tui.MinSize(0), tui.Visible(func(_ term.Size) bool {
+			return !promptSlot.Active() && subagentBar.Visible()
+		})),
 		tui.Flex(chat.NewSeparator(), tui.Shrink(0), tui.MinSize(1)),
 		tui.Flex(promptSlot, tui.Shrink(1), tui.MinSize(0), tui.Visible(func(_ term.Size) bool {
 			return promptSlot.Active()
@@ -184,9 +186,6 @@ func newLayout(welcome *chat.Welcome, composerOpts chat.ComposerOptions) *Layout
 		})),
 		tui.Flex(chat.NewSeparator(), tui.Shrink(0), tui.MinSize(1)),
 		tui.Flex(statusBar, tui.Shrink(1), tui.MinSize(1)),
-		tui.Flex(gitBar, tui.Shrink(1), tui.MinSize(0), tui.Visible(func(vp term.Size) bool {
-			return l.showGitBar && gitBar.Visible() && vp.Height >= 10
-		})),
 	)
 
 	l.Root = tui.NewVStack(

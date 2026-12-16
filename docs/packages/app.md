@@ -441,24 +441,6 @@ each group the newest items stay visible, while displayed rows retain their
 original order. Overflow counts distinguish in-progress, failed/stopped,
 pending, and completed plan items; rendering leaves task records intact.
 
-### Optional Git information bar
-
-- **Configuration:** `/settings` → Appearance → STATUS BAR groups Context usage
-  and Git information in compact Off / On controls. Left / Right previews; Enter
-  saves the focused preference. `gitBar` defaults off; `input.GitBarSavedMsg`
-  reloads the effective setting. See [configuration](../guides/configuration.md).
-- **Flow:** `model_git_bar.go` reads through `proc.ReadGitStatus` in a bounded
-  `tea.Cmd`; `chat.RenderGitBar` draws a plain-text snapshot beneath the normal
-  status line. `renderFooter` accounts for its height and composer cursor.
-- **Lifecycle:** startup, enabling and cwd changes read immediately, then poll
-  after three seconds. Disabling or changing cwd cancels the read; generation
-  tags reject stale results and ticks. Service reloads rebind Settings panels
-  without closing the popup or changing its tab.
-- **Layout/pitfalls:** both toggles fit on initial open at 80×24; short panels
-  window around recorded cursor/section rows and pin save errors. Never run Git
-  from `View` or synchronously in `Update`, expose remote credentials, or treat
-  an unavailable snapshot as clean.
-
 ## Lifecycle
 
 - For print mode, `cmd/san` calls `cli.Print`. For interactive runs it calls

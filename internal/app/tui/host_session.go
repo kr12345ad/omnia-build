@@ -11,6 +11,7 @@ import (
 	"github.com/genai-io/san/internal/contextpack"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/session"
+	"github.com/genai-io/san/internal/snapshot"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/sdk-go/pkg/ai"
 )
@@ -68,6 +69,7 @@ func (h *Host) openOrResumeSession(ctx context.Context) error {
 }
 
 func (h *Host) resumeSessionByID(ctx context.Context, rawID string) error {
+	h.clearSubagentFocusState()
 	id, targetHead, err := parseResumeTarget(rawID)
 	if err != nil {
 		return err
@@ -140,6 +142,7 @@ func (h *Host) resumeSessionByID(ctx context.Context, rawID string) error {
 }
 
 func (h *Host) resetConversation() {
+	h.clearSubagentFocusState()
 	if h.runtime != nil && h.runtime.Active() {
 		h.stopPumps()
 		_ = h.runtime.Stop(context.Background())
@@ -216,6 +219,198 @@ func (h *Host) resetConversation() {
 	h.layout.Transcript.ScrollToEnd()
 	h.refreshStatus()
 	h.engine.RequestRender()
+}
+
+// handleUndoCommand reverts the most recent user turn on the active branch and
+// reports how many messages were removed above the composer bar.
+func (h *Host) handleUndoCommand() {
+	if h.subagentFocus != nil {
+		h.addNotice(chat.NoticeInfo, "Exit the subagent view with Esc before using /undo.")
+		return
+	}
+	if h.streaming || h.compacting {
+		h.addNotice(chat.NoticeWarning, "Wait for the current turn to finish before using /undo.")
+		return
+	}
+	if h.session == nil {
+		h.showWaitFlash("No messages to revert")
+		return
+	}
+	from := h.session.Head()
+	tree := h.session.Tree()
+	target, reverted, ok := tree.UndoTarget()
+	if !ok {
+		h.showWaitFlash("No messages to revert")
+		return
+	}
+	rollback := h.rollbackUndoFiles(tree, from, target)
+	ctx := context.Background()
+	var proj session.Projection
+	var err error
+	if h.runtime != nil && h.runtime.Active() {
+		proj, err = h.runtime.SwitchBranch(ctx, h.session, target)
+	} else {
+		if err = h.session.SwitchBranch(ctx, target); err == nil {
+			proj = h.session.Snapshot()
+		}
+	}
+	if err != nil {
+		h.addNotice(chat.NoticeError, fmt.Sprintf("Undo failed: %v", err))
+		return
+	}
+	h.clearDockedPrompt()
+	if h.reminders != nil {
+		h.reminders.RestoreHistory(proj.Messages())
+	}
+	h.rebuildTranscriptFromSession()
+	if len(rollback.Restored) > 0 {
+		h.addNotice(chat.NoticeSuccess, formatUndoRestoredNotice(rollback))
+	}
+	if rollback.Err != nil {
+		h.addNotice(chat.NoticeWarning, fmt.Sprintf("Some files could not be rolled back: %v", rollback.Err))
+	}
+	if reverted == 1 {
+		h.showWaitFlash("1 message reverted")
+	} else {
+		h.showWaitFlash(fmt.Sprintf("%d messages reverted", reverted))
+	}
+}
+
+// rollbackUndoFiles restores files touched by tool calls on the reverted path,
+// including tool calls made by subagent sessions spawned within the reverted
+// turn. Calls are restored newest first so an earlier version wins when one
+// file was edited repeatedly. Missing entries (old sessions or no file changes)
+// are skipped silently; failures leave message reversion intact and are
+// reported.
+func (h *Host) rollbackUndoFiles(tree session.Tree, from, target uint64) snapshot.RollbackResult {
+	if h.session == nil {
+		return snapshot.RollbackResult{}
+	}
+	snap := h.session.Snapshot()
+	workspace := snap.Identity().InitialCWD
+	if workspace == "" {
+		workspace = h.cwd
+	}
+	var result snapshot.RollbackResult
+	merge := func(r snapshot.RollbackResult, err error) {
+		if err != nil && r.Err == nil {
+			r.Err = err
+		}
+		result.Calls += r.Calls
+		seen := make(map[string]bool, len(result.Restored))
+		for _, p := range result.Restored {
+			seen[p] = true
+		}
+		for _, p := range r.Restored {
+			if !seen[p] {
+				seen[p] = true
+				result.Restored = append(result.Restored, p)
+			}
+		}
+		if r.Err != nil {
+			if result.Err == nil {
+				result.Err = r.Err
+			} else {
+				result.Err = fmt.Errorf("%v; %w", result.Err, r.Err)
+			}
+		}
+	}
+	rollbackReversed := func(tracker *snapshot.Tracker, callIDs []string) {
+		if tracker == nil || len(callIDs) == 0 {
+			return
+		}
+		reversed := make([]string, len(callIDs))
+		for i := range callIDs {
+			reversed[len(callIDs)-1-i] = callIDs[i]
+		}
+		r, err := tracker.Rollback(reversed)
+		merge(r, err)
+	}
+
+	callIDs := tree.AbandonedToolCallIDs(from, target)
+	rollbackReversed(snapshot.TrackerForSession(h.session.Path(), workspace), callIDs)
+
+	if h.sessions == nil {
+		return result
+	}
+	abandoned := tree.Abandoned(from, target)
+	childIDs, taskIDs := session.ChildSessionReferences(abandoned)
+	if len(taskIDs) > 0 {
+		childIDs = append(childIDs, h.resolveSubagentSessionsForTaskIDs(taskIDs)...)
+	}
+	visited := map[string]bool{}
+	var walk func(ids []string, depth int)
+	walk = func(ids []string, depth int) {
+		if depth > 4 || len(ids) == 0 {
+			return
+		}
+		for _, id := range ids {
+			if visited[id] || session.ValidateStorageID(id) != nil {
+				continue
+			}
+			visited[id] = true
+			proj, err := h.sessions.Read(context.Background(), id)
+			if err != nil {
+				continue
+			}
+			events := proj.Events()
+			tracker := snapshot.NewTracker(snapshot.DirForSessionID(h.sessions.ProjectDir(), id), workspace)
+			rollbackReversed(tracker, session.ToolCallIDs(events))
+			nestedIDs, nestedTasks := session.ChildSessionReferences(events)
+			if len(nestedTasks) > 0 {
+				nestedIDs = append(nestedIDs, h.resolveSubagentSessionsForTaskIDs(nestedTasks)...)
+			}
+			walk(nestedIDs, depth+1)
+		}
+	}
+	walk(childIDs, 0)
+	return result
+}
+
+// resolveSubagentSessionsForTaskIDs maps background task IDs recorded in
+// abandoned Agent tool results to their child sessions.
+func (h *Host) resolveSubagentSessionsForTaskIDs(taskIDs []string) []string {
+	if h.sessions == nil || len(taskIDs) == 0 {
+		return nil
+	}
+	wanted := make(map[string]bool, len(taskIDs))
+	for _, id := range taskIDs {
+		if id != "" {
+			wanted[id] = true
+		}
+	}
+	page, err := h.sessions.List(context.Background(), session.ListQuery{All: true, Limit: 200})
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, item := range page.Items {
+		if wanted[item.AgentID] {
+			out = append(out, item.SessionID)
+		}
+	}
+	return out
+}
+
+func formatUndoRestoredNotice(result snapshot.RollbackResult) string {
+	paths := result.Restored
+	if len(paths) == 0 {
+		return ""
+	}
+	const maxShown = 4
+	shown := paths
+	if len(shown) > maxShown {
+		shown = shown[:maxShown]
+	}
+	suffix := ""
+	if len(paths) > maxShown {
+		suffix = fmt.Sprintf(" (+%d more)", len(paths)-maxShown)
+	}
+	noun := "files"
+	if len(paths) == 1 {
+		noun = "file"
+	}
+	return fmt.Sprintf("Restored %d %s: %s%s", len(paths), noun, strings.Join(shown, ", "), suffix)
 }
 
 // syncActiveRecipe reflects the most recently bound recipe into the status

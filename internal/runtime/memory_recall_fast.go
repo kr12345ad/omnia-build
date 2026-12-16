@@ -46,6 +46,7 @@ type retainedRecallNote struct {
 	insertAfterID    string // Request message after which the batch first appeared.
 	batchID          uint64
 	fromEarlierInput bool
+	body             string // Rendered once; never rewritten after insertion.
 }
 
 // Limit carryover by both recent user inputs (not tool steps) and note count.
@@ -127,7 +128,8 @@ func (r *fastRecall) refreshRequest(messages []core.Message) {
 	covered := r.refreshInserts(messages, existing)
 	if lookup != nil {
 		go r.runLookup(lookup, func(note system.Memory) bool {
-			return covered[memoryID(note)] || existing.covers(r.store, note)
+			body := recalledNote(r.store, note)
+			return (body != "" && covered[body]) || existing.covers(r.store, note)
 		})
 	}
 }
@@ -172,8 +174,9 @@ func canInsertRecallAfter(messages []core.Message, i int) bool {
 		(i+1 == len(messages) || !messages[i+1].Content.Has(ai.BlockToolResult))
 }
 
-// Refresh note bodies for a new request without moving batches that already
-// appeared. New batches go after the native tail, never inside a prior message.
+// Refresh note bodies for a new request without moving or rewriting batches
+// that already appeared. New batches go after the native tail, never inside a
+// prior message, so every request keeps the previous request as its prefix.
 func (r *fastRecall) refreshInserts(messages []core.Message, existing activeRecallBlocks) map[string]bool {
 	recentUsers := make(map[string]bool)
 	safeAfter := make(map[string]bool, len(r.retainedNotes)+1)
@@ -193,47 +196,90 @@ func (r *fastRecall) refreshInserts(messages []core.Message, existing activeReca
 			recentUsers[msg.ID] = true
 		}
 	}
+	latestAnchorID := ""
+	if last := len(messages) - 1; last >= 0 && latestUserID != "" && canInsertRecallAfter(messages, last) {
+		latestAnchorID = messages[last].ID
+		safeAfter[latestAnchorID] = true
+	}
 
 	type renderedNote struct {
 		retainedRecallNote
 		body string
 	}
-	var rendered []renderedNote
-	seen := make(map[string]bool)
-	add := func(note retainedRecallNote, fresh bool) {
+	rendered := make([]renderedNote, 0, len(r.retainedNotes)+1)
+	seenBlocks := make(map[string]bool)
+	// Once the retained batches fill the cap, keep the existing prefix intact
+	// and skip new recall insertions rather than dropping old ones.
+	addRendered := func(note retainedRecallNote, body string, fresh bool) bool {
 		id := memoryID(note.note)
-		if !recentUsers[note.windowUserID] || !safeAfter[note.insertAfterID] || seen[id] {
-			return
+		if body == "" || !recentUsers[note.windowUserID] || !safeAfter[note.insertAfterID] {
+			return false
 		}
-		// Once the retained batches fill the cap, keep the existing prefix
-		// intact and skip new recall insertions rather than dropping old ones.
 		if fresh && len(rendered) >= maxRetainedNotes {
-			return
+			return false
 		}
-		body := recalledNote(r.store, note.note)
-		if body == "" || existing[id][recallBlock(body)] {
-			return
+		block := recallBlock(body)
+		if existing[id][block] || seenBlocks[block] {
+			return false
 		}
-		seen[id] = true
+		seenBlocks[block] = true
+		note.body = body
 		rendered = append(rendered, renderedNote{note, body})
+		return true
 	}
 	for _, note := range r.retainedNotes {
-		add(note, false)
+		addRendered(note, note.body, false)
 	}
-	if last := len(messages) - 1; latestUserID != "" && canInsertRecallAfter(messages, last) {
-		afterID := messages[last].ID
-		safeAfter[afterID] = true
-		r.batchID++
+
+	latestByID := make(map[string]int, len(r.retainedNotes))
+	for i, note := range r.retainedNotes {
+		latestByID[memoryID(note.note)] = i
+	}
+	if latestAnchorID != "" {
+		// An external edit to the latest version of a retained note appends
+		// the current body as a new tail batch; the earlier insertion stays
+		// byte-identical so the cached prefix survives.
+		var updates []retainedRecallNote
+		for i, note := range r.retainedNotes {
+			id := memoryID(note.note)
+			if latestByID[id] != i || !recentUsers[note.windowUserID] || !safeAfter[note.insertAfterID] {
+				continue
+			}
+			current := recalledNote(r.store, note.note)
+			if current == "" || current == note.body {
+				continue
+			}
+			updates = append(updates, retainedRecallNote{
+				note: note.note, windowUserID: latestUserID, insertAfterID: latestAnchorID,
+				batchID: r.batchID + 1, body: current,
+			})
+		}
+		if len(updates) > 0 {
+			r.batchID++
+			for _, note := range updates {
+				addRendered(note, note.body, true)
+			}
+		}
+
 		// Prefer the newer lookup if both selected the same note.
+		var lookupBatch uint64
 		for _, lookup := range []*recallLookup{r.latestLookup, r.previousLookup} {
 			if lookup == nil || !recentUsers[lookup.userID] {
 				continue
 			}
 			for _, note := range lookup.matches {
-				add(retainedRecallNote{
-					note: note, windowUserID: latestUserID, insertAfterID: afterID,
-					batchID: r.batchID, fromEarlierInput: lookup.userID != latestUserID,
-				}, true)
+				body := recalledNote(r.store, note)
+				if body == "" || existing[memoryID(note)][recallBlock(body)] || seenBlocks[recallBlock(body)] || len(rendered) >= maxRetainedNotes {
+					continue
+				}
+				if lookupBatch == 0 {
+					r.batchID++
+					lookupBatch = r.batchID
+				}
+				addRendered(retainedRecallNote{
+					note: note, windowUserID: latestUserID, insertAfterID: latestAnchorID,
+					batchID: lookupBatch, fromEarlierInput: lookup.userID != latestUserID,
+				}, body, true)
 			}
 			lookup.matches = nil
 		}
@@ -249,7 +295,7 @@ func (r *fastRecall) refreshInserts(messages []core.Message, existing activeReca
 			note := rendered[0]
 			rendered = rendered[1:]
 			r.retainedNotes = append(r.retainedNotes, note.retainedRecallNote)
-			covered[memoryID(note.note)] = true
+			covered[note.body] = true
 			if note.fromEarlierInput {
 				earlierBodies = append(earlierBodies, note.body)
 			} else {
@@ -286,8 +332,10 @@ func (r *fastRecall) recallNotice(insertedAfter map[string]bool) func() core.Eve
 		defer r.mu.Unlock()
 		var added []string
 		var afterID string
+		addedIDs := make(map[string]bool, len(used))
 		for _, note := range used {
-			if !r.lastUsedNotes[note.id] {
+			if !r.lastUsedNotes[note.id] && !addedIDs[note.id] {
+				addedIDs[note.id] = true
 				added = append(added, note.id)
 				afterID = note.afterID
 			}

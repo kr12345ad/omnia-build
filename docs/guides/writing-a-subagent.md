@@ -108,10 +108,12 @@ built-in Explorer/Edit presets and no tool arguments for `mode` or `model`.
 A named definition supplies its configured model; ordinary workers use the
 `subagentModel` setting, or the current main-session model when unset.
 
-The Agent tool description lists enabled definitions under **Available
+An `agents` system reminder lists enabled definitions under **Available
 predefined agents**, using only their names, descriptions, and optional
-`when-to-use` hints. Disabled or persona-hidden definitions are omitted. Full
-prompt bodies are loaded only into the selected worker's system context.
+`when-to-use` hints; keeping the catalog out of the Agent tool schema lets
+tool definitions stay stable when agents change. Disabled or persona-hidden
+definitions are omitted. Full prompt bodies are loaded only into the selected
+worker's system context.
 
 Workers inherit all delegable main-agent tools, including MCP tools, by default.
 `allow_tools` narrows that set; `deny_tools` removes names and wins on overlap.

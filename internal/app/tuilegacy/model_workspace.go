@@ -44,7 +44,6 @@ func (m *model) ReloadProjectContext(cwd string) {
 	m.noteUntrustedWorkspace(cwd)
 	discoverPlugins(cwd)
 	m.reloadProjectFeatures(cwd)
-	m.env.ShowGitBar = m.features.Setting.Snapshot().ShowGitBar()
 	m.syncSettingsToHookEngine()
 	m.applyPersonaSkills()
 	m.applyPersonaAgents()

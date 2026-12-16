@@ -89,6 +89,19 @@ func (a *agent) Tools() *Tools         { return a.tools }
 func (a *agent) Inbox() chan<- Inbound { return a.inbox }
 func (a *agent) Outbox() <-chan Event  { return a.outbox }
 func (a *agent) Messages() []Message   { return a.inner.Messages() }
+
+// ProjectRequest returns the messages an inference would send for msgs:
+// provider adaptation plus request-only context such as fast recall, without
+// recording or dispatching anything. retry freezes the last request's inserts.
+func (a *agent) ProjectRequest(msgs []Message, retry bool) []Message {
+	if a.inference.AdaptMessages != nil {
+		msgs = a.inference.AdaptMessages(msgs)
+	}
+	if a.inference.AppendContext != nil {
+		msgs, _ = a.inference.AppendContext(msgs, retry)
+	}
+	return msgs
+}
 func (a *agent) SetMessages(msgs []Message) {
 	a.measured.reset()
 	a.inner.SetMessages(msgs)

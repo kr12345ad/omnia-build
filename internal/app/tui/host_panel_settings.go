@@ -171,19 +171,6 @@ func (h *Host) openSettingsPanel() {
 						}
 						h.refreshStatus()
 					}),
-				boolSetting("git_bar", "Git bar", "Show branch and git status below the status line.",
-					func() bool { return h.showGitBar },
-					func() {
-						h.showGitBar = !h.showGitBar
-						h.layout.showGitBar = h.showGitBar
-						_ = setting.SaveGitBar(h.showGitBar)
-						if h.settings != nil {
-							_ = h.settings.Reload(h.cwd)
-						}
-						if h.showGitBar {
-							h.pollGitBarAsync()
-						}
-					}),
 				valSetting("bash_preview", "Shell preview", "Output lines shown on collapsed shell commands.",
 					func() string {
 						if h.bashPreviewLines == 0 {

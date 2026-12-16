@@ -1063,9 +1063,6 @@ func (h *Host) reloadWorkspaceOnCwdChange(newCWD string) {
 	h.noteUntrustedWorkspace(newCWD)
 	h.agentReloadPending = true
 	h.reconfigureAgentTool()
-	if h.showGitBar {
-		h.pollGitBarAsync()
-	}
 }
 
 func (h *Host) noteUntrustedWorkspace(cwd string) {
@@ -1112,6 +1109,11 @@ func (h *Host) autoConnectMCP() {
 	}
 	baseCtx, cancel := context.WithCancel(context.Background())
 	h.mcpConnectCancel = cancel
+	done := make(chan struct{})
+	h.mcpStateMu.Lock()
+	h.mcpReady = done
+	h.mcpStateMu.Unlock()
+	var wg sync.WaitGroup
 	for _, srv := range h.mcp.List() {
 		name := srv.Config.Name
 		if h.mcp.IsDisabled(name) {
@@ -1119,18 +1121,57 @@ func (h *Host) autoConnectMCP() {
 		}
 		h.mcp.SetConnecting(name, true)
 		serverSet := h.mcp
+		wg.Add(1)
 		go func(serverName string) {
 			ctx, timeoutCancel := context.WithTimeout(baseCtx, 20*time.Second)
-			defer timeoutCancel()
-			if err := serverSet.Connect(ctx, serverName); err != nil {
+			err := serverSet.Connect(ctx, serverName)
+			timeoutCancel()
+			if err != nil {
+				serverSet.SetConnecting(serverName, false)
+				serverSet.SetConnectError(serverName, err.Error())
 				log.Logger().Debug("mcp auto-connect failed", zap.String("server", serverName), zap.Error(err))
+				wg.Done()
 				return
 			}
+			serverSet.SetConnecting(serverName, false)
+			serverSet.SetConnectError(serverName, "")
+			// Release readiness before posting to the engine: the UI
+			// goroutine may be waiting on this pass before it can process.
+			wg.Done()
 			if h.engine != nil {
 				h.engine.Update(func() {
 					h.syncMCPTools()
 				})
 			}
 		}(name)
+	}
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+}
+
+// awaitMCPReady waits for the latest background MCP auto-connect pass to
+// settle (connected or failed) so the first request of a session includes the
+// final tool list instead of changing schemas mid-conversation.
+func (h *Host) awaitMCPReady(ctx context.Context) {
+	for {
+		h.mcpStateMu.Lock()
+		done := h.mcpReady
+		h.mcpStateMu.Unlock()
+		if done == nil {
+			return
+		}
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return
+		}
+		h.mcpStateMu.Lock()
+		settled := h.mcpReady == done
+		h.mcpStateMu.Unlock()
+		if settled {
+			return
+		}
 	}
 }

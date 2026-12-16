@@ -75,6 +75,7 @@ func (m *model) slashCommandEnv() input.SlashCommandEnv {
 		UpdateMemory:            m.updateMemory,
 		OpenHistory:             m.openHistory,
 		OpenTree:                m.treeCommand,
+		Undo:                    m.undoCommand,
 		OpenTasks:               m.openTasks,
 		ResetAgentRuntime:       m.ResetAgentRuntime,
 		ClearScrollback:         m.clearScrollback,

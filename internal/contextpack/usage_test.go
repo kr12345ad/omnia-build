@@ -98,6 +98,20 @@ func TestUsageMathAndSummary(t *testing.T) {
 	}
 }
 
+func TestUsageAddAccumulatesRequests(t *testing.T) {
+	var total Usage
+	total.Add(Usage{InputTokens: 100, CacheReadTokens: 900, CacheWriteTokens: 50})
+	total.Add(Usage{InputTokens: 20, CacheReadTokens: 1980, CacheWriteTokens: -5})
+	if total.InputTokens != 120 || total.CacheReadTokens != 2880 || total.CacheWriteTokens != 50 {
+		t.Fatalf("accumulated usage = %+v", total)
+	}
+	if total.TotalInputTokens() != 3050 || total.SavedTokens() != 2880 {
+		t.Fatalf("accumulated totals = %d/%d", total.TotalInputTokens(), total.SavedTokens())
+	}
+	var nilUsage *Usage
+	nilUsage.Add(Usage{InputTokens: 1})
+}
+
 func TestUsageRatioMatchesParts(t *testing.T) {
 	u := Usage{InputTokens: 1200, CacheReadTokens: 3000, CacheWriteTokens: 800}
 	total := u.InputTokens + u.CacheReadTokens + u.CacheWriteTokens

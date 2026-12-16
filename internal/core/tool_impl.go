@@ -46,6 +46,24 @@ func (s *Tools) All() []Tool {
 	return out
 }
 
+// WrapAll replaces every registered tool with wrap(t), preserving names and
+// order. Used by runtime-level middleware such as workspace snapshot capture;
+// wrappers must preserve Schema. No observer events are emitted because the
+// advertised toolset is unchanged.
+func (s *Tools) WrapAll(wrap func(Tool) Tool) {
+	if wrap == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, t := range s.tools {
+		if wrapped := wrap(t); wrapped != nil {
+			s.tools[name] = wrapped
+		}
+	}
+	s.dirty = true
+}
+
 func (s *Tools) Add(tool Tool, caller string) {
 	s.mu.Lock()
 	s.tools[tool.Schema().Name] = tool

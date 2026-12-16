@@ -76,7 +76,6 @@ type Host struct {
 	agentPreviewLines int
 	expanded          bool
 	showBar           bool
-	showGitBar        bool
 	ultrawork         *tool.UltraworkState      // shared 4-8 subagent fan-out gate
 	ultraworkNudges   int                       // corrective continuations for the current task
 	modeHintAt        time.Time                 // shows "(shift+tab to cycle)" briefly on start / mode switch
@@ -149,6 +148,8 @@ type Host struct {
 	outboxCancel              context.CancelFunc
 	permCancel                context.CancelFunc
 	mcpConnectCancel          context.CancelFunc
+	mcpStateMu                sync.Mutex
+	mcpReady                  chan struct{}
 	spinnerStop               chan struct{}
 	quotaStop                 chan struct{}
 	copilotQuota              copilotQuotaState
@@ -158,6 +159,7 @@ type Host struct {
 	lastCtrlC                 time.Time
 	toastText                 string
 	toastSeq                  uint64
+	flashSeq                  uint64
 
 	// Autopilot runtime state
 	autopilotSnap           atomic.Pointer[autopilotSnapshot]
@@ -201,6 +203,8 @@ type Host struct {
 	watchMu               sync.Mutex
 	activeTaskViewer      *overlay.ListPanel
 	activeTaskViewerBuild func() []overlay.ListRow
+	subagentFocus         *subagentFocusState
+	deferredMainMail      []mail.Message
 }
 
 // Run initializes San's services and runs the tui-go interactive Host.
@@ -334,7 +338,6 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 	recipeAuto := settings.RecipeAuto()
 	recipeAfterMessages := settings.RecipeAfterMessages()
 	showBar := false
-	showGitBar := true
 	opMode := setting.ModeNormal
 	thinkingMode := chat.ThinkingCollapsed
 	bashPreview := 4
@@ -345,7 +348,6 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		disabledTools = settings.DisabledTools()
 		if snap := settings.Snapshot(); snap != nil {
 			showBar = snap.ShowContextBar()
-			showGitBar = snap.ShowGitBar()
 			if m := snap.StartupMode(); m != "" {
 				opMode = setting.OperationModeFromString(m)
 			}
@@ -373,7 +375,6 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		bashPreviewLines:      bashPreview,
 		agentPreviewLines:     agentPreview,
 		showBar:               showBar,
-		showGitBar:            showGitBar,
 		ultrawork:             tool.NewUltraworkState(),
 		modeHintAt:            time.Now().Add(5 * time.Second),
 		settings:              settings,
@@ -447,7 +448,6 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		OnAcceptMission:   h.acceptMissionOffer,
 		Completer:         h.completeCommand,
 	})
-	h.layout.showGitBar = showGitBar
 
 	initialTheme := chat.DarkTheme()
 	if setting.LoadTheme() == "light" {
@@ -547,9 +547,6 @@ func (h *Host) Run(ctx context.Context) error {
 	h.startGroupPolling()
 	defer h.stopGroupPolling()
 	h.refreshStatus()
-	if h.showGitBar {
-		h.pollGitBarAsync()
-	}
 	// Clear the transient startup mode hint after 5 seconds (matching original San).
 	time.AfterFunc(5*time.Second+50*time.Millisecond, func() {
 		h.engine.Update(func() {
@@ -813,6 +810,31 @@ func (h *Host) showToast(message string) {
 	})
 }
 
+// showWaitFlash shows a short transient status line above the composer bar.
+func (h *Host) showWaitFlash(message string) {
+	if h.layout == nil || h.layout.Wait == nil {
+		return
+	}
+	h.flashSeq++
+	seq := h.flashSeq
+	h.layout.Wait.SetFlash(message)
+	if h.engine != nil {
+		h.engine.RequestRender()
+	}
+	time.AfterFunc(2500*time.Millisecond, func() {
+		if h.engine == nil {
+			return
+		}
+		h.engine.Update(func() {
+			if h.flashSeq != seq || h.layout == nil || h.layout.Wait == nil {
+				return
+			}
+			h.layout.Wait.SetFlash("")
+			h.engine.RequestRender()
+		})
+	})
+}
+
 func (h *Host) popQueuedPrompt() (string, bool) {
 	if len(h.pendingQueue) == 0 {
 		return "", false
@@ -909,36 +931,6 @@ func (h *Host) cacheHitLabel() string {
 	}
 	pct := int(h.cacheUsage.CacheHitRatio()*100 + 0.5)
 	return fmt.Sprintf("%d%% cache", pct)
-}
-
-func (h *Host) pollGitBarAsync() {
-	cwd := h.cwd
-	go func() {
-		snap := readGitSnapshot(cwd)
-		h.engine.Update(func() {
-			h.layout.GitBar.SetSnapshot(snap)
-			h.engine.RequestRender()
-		})
-	}()
-}
-
-func readGitSnapshot(cwd string) chat.GitSnapshot {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	st, err := proc.ReadGitStatus(ctx, cwd)
-	if err != nil {
-		return chat.GitSnapshot{}
-	}
-	return chat.GitSnapshot{
-		Repository: st.Repository,
-		Branch:     st.Branch,
-		Staged:     st.Staged,
-		Modified:   st.Modified,
-		Untracked:  st.Untracked,
-		Conflicts:  st.Conflicts,
-		Ahead:      st.Ahead,
-		Behind:     st.Behind,
-	}
 }
 
 func (h *Host) addNotice(kind chat.NoticeKind, text string) *chat.Notice {
@@ -1136,6 +1128,9 @@ func (h *Host) startSpinnerLoop() {
 						if h.refreshTracker() {
 							changed = true
 						}
+						if h.subagentFocus != nil && h.refreshSubagentFocus(false) {
+							changed = true
+						}
 						if h.drainAsyncHookQueue() {
 							changed = true
 						}
@@ -1152,10 +1147,6 @@ func (h *Host) startSpinnerLoop() {
 								changed = true
 							}
 						}
-					}
-					// Refresh git status every ~3s when the git bar is enabled (matching tuilegacy).
-					if h.showGitBar && subTick%33 == 0 {
-						h.pollGitBarAsync()
 					}
 					if changed {
 						h.engine.RequestRender()

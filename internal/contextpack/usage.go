@@ -11,6 +11,17 @@ type Usage struct {
 	CacheWriteTokens int
 }
 
+// Add accumulates another request's usage into u. Incoming values are clamped
+// to zero, matching the other Usage accessors.
+func (u *Usage) Add(other Usage) {
+	if u == nil {
+		return
+	}
+	u.InputTokens += nonNegative(other.InputTokens)
+	u.CacheReadTokens += nonNegative(other.CacheReadTokens)
+	u.CacheWriteTokens += nonNegative(other.CacheWriteTokens)
+}
+
 // TotalInputTokens returns the full prompt size: fresh input plus cache reads
 // and cache writes.
 func (u Usage) TotalInputTokens() int {

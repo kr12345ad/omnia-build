@@ -13,6 +13,7 @@ import (
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/runtime/reminder"
 	"github.com/genai-io/san/internal/session"
+	"github.com/genai-io/sdk-go/pkg/ai"
 )
 
 // ErrNothingToCompact avoids summarizing a chain already below the native floor.
@@ -21,15 +22,23 @@ var ErrNothingToCompact = errors.New("the conversation is already too short to s
 // CompactRequest snapshots manual summarization input before asynchronous work.
 // Messages must already be adapted to the selected provider's capabilities.
 type CompactRequest struct {
-	Ctx          context.Context
-	Client       *llm.Client
-	Messages     []core.Message
-	SummaryFocus string
-	PromptText   string // blank uses the built-in prompt
-	PreCompact   func(context.Context) hook.HookOutcome
-	Trigger      string
-	Completion   *session.Completion
-	Err          error
+	Ctx      context.Context
+	Client   *llm.Client
+	Messages []core.Message
+	// RequestMessages optionally carries the exact messages the previous
+	// inference sent (provider adaptation and request-only recall inserts).
+	// When SystemPrompt and RequestMessages are set with the built-in prompt,
+	// summarization appends its instruction to that prefix so the provider can
+	// serve the prefix from prompt cache.
+	RequestMessages []core.Message
+	SystemPrompt    string
+	Tools           []core.ToolSchema
+	SummaryFocus    string
+	PromptText      string // blank uses the built-in prompt
+	PreCompact      func(context.Context) hook.HookOutcome
+	Trigger         string
+	Completion      *session.Completion
+	Err             error
 }
 
 type CompactResult struct {
@@ -76,11 +85,42 @@ func (r CompactRequest) Run() (result CompactResult) {
 		result.Err = err
 		return result
 	}
-	result.Summary, result.OriginalCount, result.Err = compactConversation(r.Ctx, r.Client, r.Messages, focus, r.PromptText, r.Completion.Admission())
+	result.Summary, result.OriginalCount, result.Err = r.summarize(r.Ctx, focus)
 	if result.Err == nil {
 		result.Err = r.Ctx.Err()
 	}
 	return result
+}
+
+func (r CompactRequest) summarize(ctx context.Context, focus string) (summary string, count int, err error) {
+	count = len(r.Messages)
+	if count < core.MinMessagesToCompact {
+		return "", count, ErrNothingToCompact
+	}
+	if r.PromptText == "" && r.SystemPrompt != "" && r.Client != nil {
+		prefix := r.RequestMessages
+		if prefix == nil {
+			prefix = r.Messages
+		}
+		instruction := system.CompactInPlacePrompt()
+		if focus != "" {
+			instruction += fmt.Sprintf("\n\n**Important**: Focus the summary on: %s", focus)
+		}
+		response, callErr := r.Client.CompletePrefixedInstruction(ctx, r.SystemPrompt, prefix, r.Tools, instruction, core.CompactMaxTokens, r.Completion.Admission())
+		if callErr == nil {
+			text := strings.TrimSpace(response.Content.Text())
+			if text == "" {
+				return "", count, fmt.Errorf("compaction produced empty summary")
+			}
+			return core.WithRecentRequests(text, r.Messages, r.Client.ContextBudget()), count, nil
+		}
+		if !ai.IsContextExceeded(callErr) {
+			return "", count, fmt.Errorf("failed to generate summary: %w", callErr)
+		}
+		// The full prefixed prompt did not fit. Fall back to the flattened
+		// transcript, which truncates oversized tool traffic.
+	}
+	return compactConversation(ctx, r.Client, r.Messages, focus, r.PromptText, r.Completion.Admission())
 }
 
 func CompactConversation(ctx context.Context, c *llm.Client, msgs []core.Message, focus string, admission llm.CompletionAdmission) (summary string, count int, err error) {

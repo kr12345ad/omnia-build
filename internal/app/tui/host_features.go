@@ -170,6 +170,17 @@ func (h *Host) handleCompactCommand(args string) {
 		Trigger:      "manual",
 		Completion:   completion,
 	}
+	if h.runtime != nil {
+		if sys := h.runtime.System(); sys != nil {
+			req.SystemPrompt = sys.Prompt()
+		}
+		if tools := h.runtime.Tools(); tools != nil {
+			req.Tools = tools.Schemas()
+		}
+		if projected := h.runtime.ProjectRequestMessages(native, true); projected != nil {
+			req.RequestMessages = projected
+		}
+	}
 	h.compacting = true
 	h.compactCancel = compactCancel
 	h.layout.Wait.Start("Compacting context…")

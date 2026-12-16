@@ -62,6 +62,12 @@ func (h *Host) wireReminderProviders() {
 		return h.cachedProjectInstructions
 	})
 	h.reminders.Register(reminder.ProviderGroup, group.Roster)
+	h.reminders.Register(reminder.ProviderAgents, func() string {
+		if h.subagents == nil {
+			return ""
+		}
+		return h.subagents.AgentCatalog()
+	})
 	h.reminders.Register(reminder.ProviderRecipe, func() string {
 		if h.recipeBindings == nil || h.session == nil {
 			return ""
@@ -206,14 +212,8 @@ func (h *Host) promptParams() runtime.BuildParams {
 		mcpTools = mcp.AsCoreTools(h.mcp.ToolSchemas(), h.mcp)
 	}
 	return runtime.BuildParams{
-		CWD:     h.cwd,
-		Persona: h.personaPrompt(),
-		AgentCatalog: func() string {
-			if h.subagents == nil {
-				return ""
-			}
-			return h.subagents.AgentCatalog()
-		},
+		CWD:           h.cwd,
+		Persona:       h.personaPrompt(),
 		DisabledTools: h.effectiveDisabledTools(),
 		MCPTools:      mcpTools,
 		AutoMemory:    h.currentAutoMemory(),
@@ -598,6 +598,13 @@ func (h *Host) deliverMainMail(owner *session.Session, msg mail.Message) {
 		return
 	}
 	if msg.SessionID != "" && h.session != nil && msg.SessionID != h.session.ID() {
+		return
+	}
+	// A focused subagent owns the transcript and composer. Hold parent mail
+	// (such as a background task-completion notification) until Esc returns
+	// to the main session so it cannot interleave with child rendering.
+	if h.subagentFocus != nil {
+		h.deferredMainMail = append(h.deferredMainMail, msg)
 		return
 	}
 	if msg.TaskCompletion != nil && msg.TaskCompletion.Attempt > 0 && h.tasks != nil {

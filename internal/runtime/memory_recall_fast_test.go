@@ -160,8 +160,8 @@ func TestFastRecallRefreshesReadyResultAfterExternalEditAndForget(t *testing.T) 
 		t.Fatalf("edit changed the staged retry: %+v", retry)
 	}
 	updated := prepareFastMessages(r, history, false)
-	if len(updated) != 2 || !reflect.DeepEqual(updated[0], first) || !strings.Contains(updated[1].Text(), "yes merge") || strings.Contains(updated[1].Text(), "no merges") {
-		t.Fatalf("fresh request did not use the current text: %+v", updated)
+	if len(updated) != 3 || !reflect.DeepEqual(updated[:2], staged) || !strings.Contains(updated[2].Text(), "yes merge") || strings.Contains(updated[2].Text(), "no merges") {
+		t.Fatalf("fresh request did not append the current text after the cached prefix: %+v", updated)
 	}
 
 	if err := os.Remove(path); err != nil {
@@ -174,8 +174,8 @@ func TestFastRecallRefreshesReadyResultAfterExternalEditAndForget(t *testing.T) 
 	second.ID = "second"
 	r.queueQuery(second.ID, second.Text())
 	history = append(history, second)
-	if got := prepareFastMessages(r, history, false); len(got) != 2 || got[0].Text() != first.Text() || got[1].Text() != second.Text() {
-		t.Fatalf("later request retained a forgotten note or changed history: %+v", got)
+	if got := prepareFastMessages(r, history, false); len(got) != 4 || !reflect.DeepEqual(got[:3], updated) || got[3].Text() != second.Text() {
+		t.Fatalf("later request did not preserve the cached prefix before the new message: %+v", got)
 	}
 }
 

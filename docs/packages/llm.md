@@ -92,6 +92,11 @@ adds static client headers with a process-local fallback for the `opencode` and
 with the active conversation's session ID (main session and each subagent) so
 prompt-cache routing stays sticky per conversation. `Client.SetSessionID`
 carries that ID into both streaming turns and utility completions.
+`Client.CompletePrefixedInstruction` appends an instruction to an existing
+conversation while keeping its system prompt, tool schemas, tool choice, and
+default cache retention, so default compaction and subagent compaction can
+read the prior prefix from prompt cache; `CompleteUncached` remains the
+fallback for custom compaction prompts and over-limit histories.
 
 `EnsureOpenCodeProviders` lazily registers the hosted `opencode` and
 `opencode-go` gateways from the embedded catalog so `/providers`, `/models` and

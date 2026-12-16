@@ -22,30 +22,23 @@ func TestAppearanceStatusBarsCompactLayout(t *testing.T) {
 			bars = append(bars, opt)
 		}
 	}
-	if len(bars) != 2 || bars[0].section != bars[1].section {
-		t.Fatal("the status bar region must contain exactly two independent controls")
+	if len(bars) != 1 || bars[0].kind != kindContextBar {
+		t.Fatal("the status bar region must contain exactly the context usage control")
 	}
 	for _, width := range []int{40, 70, 100} {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
-			offColumn, onColumn := -1, -1
-			for i, opt := range bars {
-				row := renderBarToggle(opt, i == 1, width)
-				plain := ansi.Strip(row)
-				if lipgloss.Width(row) > width || strings.ContainsAny(row, "\r\n") {
-					t.Fatalf("toggle must stay on one bounded row: %q", plain)
-				}
-				off := lipgloss.Width(plain[:strings.Index(plain, "Off")])
-				on := lipgloss.Width(plain[:strings.Index(plain, "On")])
-				if i == 0 {
-					offColumn, onColumn = off, on
-				} else if offColumn != off || onColumn != on {
-					t.Fatalf("toggle cells are not aligned: Off %d/%d, On %d/%d", offColumn, off, onColumn, on)
-				}
+			row := renderBarToggle(bars[0], true, width)
+			plain := ansi.Strip(row)
+			if lipgloss.Width(row) > width || strings.ContainsAny(row, "\r\n") {
+				t.Fatalf("toggle must stay on one bounded row: %q", plain)
+			}
+			if strings.Contains(plain, "Git") {
+				t.Fatalf("git bar option must be removed: %q", plain)
 			}
 		})
 	}
 	body := ansi.Strip(p.Render(100, 40))
-	if strings.Count(body, "STATUS BAR") != 1 || strings.Contains(body, "CONTEXT BAR") || strings.Contains(body, "GIT BAR") {
+	if strings.Count(body, "STATUS BAR") != 1 || strings.Contains(body, "CONTEXT BAR") || strings.Contains(body, "GIT BAR") || strings.Contains(body, "Git information") {
 		t.Fatalf("redundant status bar sections in Appearance: %q", body)
 	}
 }
@@ -62,16 +55,12 @@ func TestAppearanceBarPreviewDoesNotChangeOtherPreference(t *testing.T) {
 	if !p.Dirty() || !p.barBaseline {
 		t.Fatal("preview must not mutate the persisted baseline")
 	}
-	p.HandleKey(tea.KeyPressMsg{Code: tea.KeyDown}) // Context usage -> Git information
-	if p.options[p.cursor].kind != kindGitBar || p.options[p.cursor].barOn || p.Dirty() {
-		t.Fatal("context preview leaked into the Git toggle")
+	p.HandleKey(tea.KeyPressMsg{Code: tea.KeyDown}) // Context usage -> thinking Full
+	if p.options[p.cursor].kind != kindThinkingDisplay || p.Dirty() {
+		t.Fatal("context preview leaked into the next preference")
 	}
-	if !strings.Contains(ansi.Strip(p.HintLine()), "←/→") {
-		t.Fatal("compact toggle must advertise its Off/On keys")
-	}
-	p.HandleKey(tea.KeyPressMsg{Code: tea.KeyRight})
-	if !p.Dirty() || p.gitBarBaseline {
-		t.Fatal("Git preview must not mutate the persisted baseline")
+	if !strings.Contains(ansi.Strip(p.HintLine()), "↑/↓") {
+		t.Fatal("radio hint must advertise navigation")
 	}
 	p.HandleKey(tea.KeyPressMsg{Code: tea.KeyUp})
 	if !p.options[p.cursor].barOn || p.Dirty() {
@@ -85,27 +74,27 @@ func TestAppearanceBarPreviewDoesNotChangeOtherPreference(t *testing.T) {
 	}
 }
 
-func TestAppearanceBothBarsVisibleOnOpen(t *testing.T) {
+func TestAppearanceContextBarVisibleOnOpen(t *testing.T) {
 	for _, theme := range []string{"dark", "light", "auto"} {
 		popup := NewSettingsSelector(setting.New(&setting.Data{Theme: theme}))
 		popup.Enter(80, 24)
 		frame := popup.Render()
 		plain := ansi.Strip(frame)
-		for _, label := range []string{"Context usage", "Git information"} {
-			if !strings.Contains(plain, label) {
-				t.Fatalf("theme %s: %s is hidden on first open", theme, label)
-			}
+		if !strings.Contains(plain, "Context usage") {
+			t.Fatalf("theme %s: Context usage is hidden on first open", theme)
+		}
+		if strings.Contains(plain, "Git information") {
+			t.Fatalf("theme %s: removed Git information row still rendered", theme)
 		}
 		if lipgloss.Height(frame) > 24 || lipgloss.Width(frame) > 80 {
 			t.Fatalf("theme %s: panel exceeds the terminal", theme)
 		}
-		// Reach Git information without applying or persisting any preference.
 		p := popup.ActivePanel().(*appearancePanel)
-		for p.cursor < len(p.options)-1 && p.options[p.cursor].kind != kindGitBar {
+		for p.cursor < len(p.options)-1 && p.options[p.cursor].kind != kindContextBar {
 			popup.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyDown})
 		}
-		if p.options[p.cursor].kind != kindGitBar {
-			t.Fatal("Git information row is missing")
+		if p.options[p.cursor].kind != kindContextBar {
+			t.Fatal("Context usage row is missing")
 		}
 		hint := popup.renderHint(popup.ActivePanel().HintLine())
 		if strings.Contains(hint, "\n") || lipgloss.Width(hint) > popup.innerWidth() {

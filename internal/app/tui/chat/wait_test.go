@@ -117,6 +117,25 @@ func TestWaitIndicatorVisibilityAlignedWithLegacy(t *testing.T) {
 	}
 }
 
+func TestWaitIndicatorFlashAboveComposer(t *testing.T) {
+	w := NewWaitIndicator()
+	ctx := tui.RenderContext{Theme: DarkTheme()}
+	if w.Visible(false, false) {
+		t.Fatal("inactive wait indicator without flash should be hidden")
+	}
+	w.SetFlash("2 messages reverted")
+	if !w.Visible(false, false) || w.Flash() != "2 messages reverted" {
+		t.Fatalf("flash not visible: %q", w.Flash())
+	}
+	if got := ansi.Strip(strings.Join(w.Render(ctx, 80).Rows, "\n")); got != "2 messages reverted" {
+		t.Fatalf("flash render = %q", got)
+	}
+	w.Start("")
+	if w.Flash() != "" {
+		t.Fatal("starting a wait should clear the transient flash")
+	}
+}
+
 func TestFormatToolProgressLabel(t *testing.T) {
 	cases := map[string]string{
 		"Bash":                   "Drafting command…",

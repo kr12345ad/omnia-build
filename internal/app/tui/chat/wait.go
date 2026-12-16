@@ -26,8 +26,22 @@ type WaitIndicator struct {
 	now               func() time.Time
 	historyHint       string
 	updateNotice      string
+	flash             string
 	visibilityContext func(term.Size) (trackerVisible, queueVisible bool)
 }
+
+// SetFlash sets a transient status line above the composer (for example an
+// undo confirmation). Empty clears it.
+func (w *WaitIndicator) SetFlash(text string) {
+	if w.flash == text {
+		return
+	}
+	w.flash = text
+	w.Invalidate()
+}
+
+// Flash returns the current transient status text.
+func (w *WaitIndicator) Flash() string { return w.flash }
 
 func NewWaitIndicator() *WaitIndicator { return &WaitIndicator{} }
 
@@ -76,7 +90,7 @@ func (w *WaitIndicator) Visible(trackerVisible, queueVisible bool) bool {
 	if w.waitVisible(trackerVisible, queueVisible) {
 		return true
 	}
-	return (!trackerVisible && w.historyHint != "") || w.updateNotice != ""
+	return w.flash != "" || (!trackerVisible && w.historyHint != "") || w.updateNotice != ""
 }
 
 // waitVisible applies tuilegacy's foreground wait priority rules:
@@ -105,6 +119,10 @@ func (w *WaitIndicator) isQuiet(now time.Time) bool {
 }
 
 func (w *WaitIndicator) Start(label string) {
+	if w.flash != "" {
+		w.flash = ""
+		w.Invalidate()
+	}
 	if !w.active {
 		w.startedAt = w.currentTime()
 		w.frame = 0
@@ -156,9 +174,10 @@ func (w *WaitIndicator) Render(ctx tui.RenderContext, width int) tui.Lines {
 			trackerVis, queueVis = w.visibilityContext(ctx.Viewport)
 		}
 		showWait := w.waitVisible(trackerVis, queueVis)
+		showFlash := !showWait && w.flash != ""
 		showHistory := !trackerVis && w.historyHint != ""
 		showUpdate := w.updateNotice != ""
-		if !showWait && !showHistory && !showUpdate {
+		if !showWait && !showFlash && !showHistory && !showUpdate {
 			return []string{}
 		}
 		th := ctx.ThemeOrDefault()
@@ -186,6 +205,8 @@ func (w *WaitIndicator) Render(ctx tui.RenderContext, width int) tui.Lines {
 			}
 			row := widgets.LiveStar(w.frame) + " " + th.Fg(th.Muted, label)
 			left = ansi.Truncate(row, avail, "…")
+		} else if showFlash {
+			left = th.Fg(th.Muted, ansi.Truncate(w.flash, avail, "…"))
 		}
 		if !showHistory && !showUpdate {
 			return []string{left}

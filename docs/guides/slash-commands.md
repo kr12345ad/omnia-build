@@ -12,6 +12,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/recipe` | Browse and apply workspace recipes; recipes are auto-learned after 6 prompts by default (`/recipe auto off` disables, `/recipe auto <N>` changes the threshold); `new`, `use`, `clear`, `show`, `delete`, `rename`, `export` remain available |
 | `/persona` | Switch the active persona (alias: `/identity`) |
 | `/clear` | Clear chat history |
+| `/undo` | Revert the last user turn, the messages after it, and the file changes made by its tool calls, showing how many messages were reverted above the input bar |
 | `/tree` | Browse and switch branches in this session (`/tree label <name>` \| `clear` bookmarks the current head) |
 | `/fork` | Fork the active branch into a new independent session |
 | `/resume` | Resume a previous session |
@@ -21,7 +22,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/skills` | Manage skill states |
 | `/agents` | Manage agents |
 | `/tasks` | Inspect background tasks, review approvals and stop a task |
-| `/subagents` | View subagents as a live tree; Enter inspects, Ctrl+P prompts, Ctrl+X stops; `/subagents prompt <task-id> <message>` and `/subagents stop <task-id>` work directly |
+| `/subagents` | View subagents as a live tree; Enter opens the full child-session view (transcript, tool cards, direct prompt), Ctrl+P prompts, Ctrl+X stops; `/subagents prompt <task-id> <message>` and `/subagents stop <task-id>` work directly |
 | `/context` | Show what is filling the context window; `/context cache` shows prefix-cache telemetry; `/context limit <window> <output>` \| `reset` overrides it |
 | `/compact` | Compress conversation history |
 | `/btw <question>` | Ask a side question, even mid-turn, without adding it to the conversation |
@@ -53,6 +54,8 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 - Commands are matched against the registry as the user types; a suggestion dropdown appears. A space after a command opens its subcommands (for example `/flow `, `/plugin `, `/mcp `, `/reflect `, `/memory `, `/loop `). Tab or Enter completes the highlighted path; another space opens the next level. `/flow show ` and `/flow run ` offer saved blueprint names; after `/flow run <name> ` the referenced input keys are offered as `key=` so the value can be typed immediately.
 - Selector commands (`/models`, `/skills`, `/search`, etc.) open a scrollable picker overlay.
 - `/clear` immediately resets the visible conversation.
+- `/undo` moves the active branch back to just before the most recent user message (removing that turn's assistant/tool messages too), rolls back files changed by those reverted tool calls (restoring earlier contents, removing newly created files, including changes made by subagents spawned in the turn), and shows `<N> messages reverted` above the composer bar. File snapshots live in the project's `snapshots/<session-id>/` store outside the worktree; when history has no snapshots or git is unavailable, `/undo` still reverts the conversation. The abandoned branch remains available in `/tree`.
+- Opening a subagent from `/subagents` replaces the transcript with that child session's full OpenCode-style view: complete user/assistant messages and expandable tool cards, a live status notice, and a context bar above the composer (`<parent> › <agent> · <description>` with `esc main session`). The composer prompts that subagent directly; while the prompt is empty, **Esc** returns to the parent session. Child transcript updates and tool results appear live while the subagent runs.
 - `/history`, or **Ctrl+O when idle**, opens the session transcript in the
   alternate screen, with the most recent tool result expanded. **Left/Right**
   (also `p`/`n` or Shift+Tab/Tab) selects a tool; **Enter** expands or collapses

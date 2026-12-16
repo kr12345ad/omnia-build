@@ -115,6 +115,7 @@ func (h *Host) switchSessionBranch(target uint64) {
 	if h.session == nil {
 		return
 	}
+	h.clearSubagentFocusState()
 	if h.streaming {
 		h.addNotice(chat.NoticeWarning, "Cannot switch branches while streaming.")
 		return
@@ -683,6 +684,9 @@ func (h *Host) openAgentsPanel() {
 			next := !row.Enabled
 			if err := h.subagents.SetEnabled(row.ID, next, setting.ScopeUser); err != nil {
 				return "", err
+			}
+			if h.reminders != nil {
+				h.reminders.RequeueSystemReminders()
 			}
 			return toggleStateLabel(row.Name, next), nil
 		})

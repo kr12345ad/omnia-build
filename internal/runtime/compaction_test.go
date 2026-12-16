@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"iter"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,12 +11,14 @@ import (
 	"testing"
 
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/core/system"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/infra/filecache"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/runtime/reminder"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
+	"github.com/genai-io/san/internal/tool/perm"
 	"github.com/genai-io/sdk-go/pkg/ai"
 	"github.com/genai-io/sdk-go/pkg/ai/aitest"
 )
@@ -52,6 +55,129 @@ func TestCompactRequestHookAndSummary(t *testing.T) {
 	}
 	if len(request.Messages) != 1 || !strings.Contains(request.Messages[0].Text(), "Focus the summary on: focus\nhook guidance") || !strings.Contains(request.Messages[0].Text(), "keep this request") {
 		t.Fatalf("request: %+v", request)
+	}
+}
+
+func TestCompactRequestReusesPrefixAndFallsBackWhenTooLong(t *testing.T) {
+	msgs := compactMessages()
+	prefix := append([]core.Message{}, msgs...)
+	prefix = append(prefix, core.UserMessage("recalled note", nil))
+	tools := []core.ToolSchema{{Name: "Bash", Description: "run shell"}}
+
+	t.Run("cached prefix", func(t *testing.T) {
+		driver := aitest.New(aitest.Says("  concise summary  "))
+		result := (CompactRequest{
+			Ctx: t.Context(), Client: llm.NewClient(headlessProvider{driver}, "fake", 0),
+			Messages: msgs, RequestMessages: prefix, SystemPrompt: "MAIN SYSTEM", Tools: tools,
+			SummaryFocus: "focus", Trigger: "manual",
+		}).Run()
+		if result.Err != nil || !strings.HasPrefix(result.Summary, "concise summary") {
+			t.Fatalf("result: %+v", result)
+		}
+		request := driver.Last()
+		if request.System != "MAIN SYSTEM" || len(request.Tools) != len(tools) || request.CacheRetention == ai.CacheNone {
+			t.Fatalf("cached compaction lost prefix: system=%q tools=%d cache=%q", request.System, len(request.Tools), request.CacheRetention)
+		}
+		if len(request.Messages) != len(prefix)+1 {
+			t.Fatalf("messages = %d, want %d prefix + instruction", len(request.Messages), len(prefix))
+		}
+		for i := range prefix {
+			if request.Messages[i].Text() != prefix[i].Text() {
+				t.Fatalf("prefix[%d] = %q, want %q", i, request.Messages[i].Text(), prefix[i].Text())
+			}
+		}
+		if got := request.Messages[len(prefix)].Text(); !strings.Contains(got, "Focus the summary on: focus") {
+			t.Fatalf("instruction = %q", got)
+		}
+	})
+
+	t.Run("context exceeded falls back", func(t *testing.T) {
+		driver := aitest.New(
+			aitest.Fails(&ai.Error{Kind: ai.KindContextExceeded, Status: 400, Message: "prompt is too long"}),
+			aitest.Says("fallback summary"),
+		)
+		result := (CompactRequest{
+			Ctx: t.Context(), Client: llm.NewClient(headlessProvider{driver}, "fake", 0),
+			Messages: msgs, RequestMessages: prefix, SystemPrompt: "MAIN SYSTEM", Tools: tools,
+		}).Run()
+		if result.Err != nil || !strings.HasPrefix(result.Summary, "fallback summary") {
+			t.Fatalf("result: %+v", result)
+		}
+		if driver.Calls() != 2 {
+			t.Fatalf("calls = %d, want cached attempt plus fallback", driver.Calls())
+		}
+		request := driver.Last()
+		if request.System != coreCompactPromptForTest() || len(request.Messages) != 1 || len(request.Tools) != 0 {
+			t.Fatalf("fallback did not use flattened standalone prompt: %+v", request)
+		}
+		if !strings.Contains(request.Messages[0].Text(), "keep this request") {
+			t.Fatalf("fallback lost conversation: %q", request.Messages[0].Text())
+		}
+	})
+}
+
+func coreCompactPromptForTest() string { return system.CompactPrompt() }
+
+func TestAutoCompactionPrefixMatchesPriorRequest(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	firstUser := core.UserMessage("first question", nil)
+	firstUser.ID = core.NewMessageID()
+	var firstReq *ai.Request
+	var compactReq *ai.Request
+	driver := aitest.New(
+		func(ctx context.Context, r *ai.Request) iter.Seq2[ai.Delta, error] {
+			copyReq := *r
+			firstReq = &copyReq
+			return aitest.Replies(ai.Response{Content: ai.TextContent("ready"), Usage: ai.Usage{Input: 2000, Output: 5}})(ctx, r)
+		},
+		func(ctx context.Context, r *ai.Request) iter.Seq2[ai.Delta, error] {
+			copyReq := *r
+			compactReq = &copyReq
+			return aitest.Says("handoff")(ctx, r)
+		},
+		aitest.Says("continued"),
+	)
+	ag, gate, err := buildAgent(BuildParams{
+		Provider: compactRecordingProvider{driver}, ModelID: "model", MaxTokens: 64,
+		CompactionPolicy: func() core.CompactionPolicy { return core.CompactionPolicy{TokensK: 1} },
+		PermissionRules: func(string, map[string]any) PermDecisionResult {
+			return PermDecisionResult{Decision: perm.Reject, By: session.ByConfig}
+		},
+		CWD: t.TempDir(), Recording: nil,
+	}, withoutOutbox())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gate.Close()
+	ag.Append(firstUser)
+	if _, err := ag.ThinkAct(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	secondUser := core.UserMessage("second question", nil)
+	secondUser.ID = core.NewMessageID()
+	ag.Append(secondUser)
+	if _, err := ag.ThinkAct(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if firstReq == nil || compactReq == nil {
+		t.Fatal("missing first or compaction request")
+	}
+	if compactReq.System != firstReq.System || compactReq.CacheRetention == ai.CacheNone {
+		t.Fatalf("compaction changed cached request fields: system=%q cache=%q", compactReq.System, compactReq.CacheRetention)
+	}
+	if len(compactReq.Tools) != len(firstReq.Tools) {
+		t.Fatalf("compaction tools=%d want %d", len(compactReq.Tools), len(firstReq.Tools))
+	}
+	if len(compactReq.Messages) <= len(firstReq.Messages) {
+		t.Fatalf("compaction messages=%d first=%d", len(compactReq.Messages), len(firstReq.Messages))
+	}
+	for i := range firstReq.Messages {
+		if compactReq.Messages[i].Text() != firstReq.Messages[i].Text() || compactReq.Messages[i].Role != firstReq.Messages[i].Role {
+			t.Fatalf("compaction prefix[%d] differs from prior request", i)
+		}
+	}
+	if got := compactReq.Messages[len(compactReq.Messages)-1].Text(); !strings.Contains(got, "internal continuation briefing") {
+		t.Fatalf("last compaction message is not the instruction: %q", got)
 	}
 }
 

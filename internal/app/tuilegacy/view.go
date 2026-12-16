@@ -297,10 +297,6 @@ func (m *model) renderFooter(separator string, showingTasks bool) composerFooter
 	} else {
 		b.WriteString(" ")
 	}
-	if gitBar := m.renderGitBar(); gitBar != "" {
-		b.WriteString("\n")
-		b.WriteString(gitBar)
-	}
 	footer.after = b.String()
 	return footer
 }

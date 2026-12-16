@@ -11,6 +11,7 @@ Building, testing, releasing, and operating San.
 | [Testing slash commands and loop scheduling](command-testing.md) | Run package tests and check command behavior in the TUI. |
 | [Testing CLI startup modes](cli-startup.md) | Check interactive startup, print mode, and session selection. |
 | [Testing token usage and cost tracking](cost-tracking.md) | Check token accumulation, model pricing, and footer output. |
+| [Prompt-cache and cost performance](cache-performance.md) | Measure cache hit rate, review the 97.8% long-session result, and see the cache-safe design choices. |
 | [`release`](release.md) | Release process. |
 | [`troubleshooting`](troubleshooting.md) | Common development issues. |
 | [`benchmark`](benchmark.md) | Reproduce the performance benchmark numbers. |

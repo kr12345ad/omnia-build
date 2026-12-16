@@ -185,6 +185,33 @@ func (l *Client) CompleteUncached(ctx context.Context,
 	return l.complete(ctx, sysPrompt, msgs, tools, maxTokens, ai.CacheNone, admission...)
 }
 
+// CompletePrefixedInstruction appends instruction as a final user message
+// while keeping the conversation's system prompt, tool schemas, tool choice,
+// and default cache retention untouched. The request then shares the previous
+// conversation's prefix, so a provider can serve it from prompt cache; the
+// instruction asks the model to answer without calling any tool.
+func (l *Client) CompletePrefixedInstruction(ctx context.Context,
+	sysPrompt string, msgs []core.Message, tools []ToolSchema, instruction string, maxTokens int, admission ...CompletionAdmission,
+) (CompletionResponse, error) {
+	if len(admission) > 1 {
+		return CompletionResponse{}, errors.New("llm: at most one completion admission is allowed")
+	}
+	if strings.TrimSpace(instruction) == "" {
+		return CompletionResponse{}, errors.New("llm: missing prefixed instruction")
+	}
+	requestMessages := make([]core.Message, 0, len(msgs)+1)
+	requestMessages = append(requestMessages, msgs...)
+	requestMessages = append(requestMessages, core.UserMessage(instruction, nil))
+	opts := l.completionOpts(requestMessages, tools, sysPrompt)
+	if len(admission) == 1 {
+		opts.Admission = admission[0]
+	}
+	if maxTokens > 0 {
+		opts.MaxTokens = maxTokens
+	}
+	return l.completeWithRetry(ctx, opts)
+}
+
 func (l *Client) complete(ctx context.Context,
 	sysPrompt string, msgs []core.Message, tools []ToolSchema, maxTokens int, cacheRetention ai.CacheRetention, admission ...CompletionAdmission,
 ) (CompletionResponse, error) {
@@ -201,7 +228,10 @@ func (l *Client) complete(ctx context.Context,
 	if maxTokens > 0 {
 		opts.MaxTokens = maxTokens
 	}
+	return l.completeWithRetry(ctx, opts)
+}
 
+func (l *Client) completeWithRetry(ctx context.Context, opts CompletionOptions) (CompletionResponse, error) {
 	// Utility calls (e.g. compaction) are not streamed to the UI, so retry
 	// them in place on transient failures, sharing the agent loop's backoff.
 	var resp CompletionResponse

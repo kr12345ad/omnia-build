@@ -108,14 +108,8 @@ func (m *model) promptParams() agentruntime.BuildParams {
 		mcpTools = mcp.AsCoreTools(m.features.MCP.ToolSchemas(), m.features.MCP)
 	}
 	return agentruntime.BuildParams{
-		CWD:     m.env.CWD,
-		Persona: m.personaPrompt(),
-		AgentCatalog: func() string {
-			if m.features.Subagent == nil {
-				return ""
-			}
-			return m.features.Subagent.AgentCatalog()
-		},
+		CWD:           m.env.CWD,
+		Persona:       m.personaPrompt(),
 		DisabledTools: m.disabledTools(),
 		MCPTools:      mcpTools,
 
@@ -578,6 +572,12 @@ func (m *model) wireReminderProviders() {
 		return m.env.CachedProjectInstructions
 	})
 	m.features.Reminder.Register(reminder.ProviderGroup, group.Roster)
+	m.features.Reminder.Register(reminder.ProviderAgents, func() string {
+		if m.features.Subagent == nil {
+			return ""
+		}
+		return m.features.Subagent.AgentCatalog()
+	})
 }
 
 const agentStopTimeout = 2 * time.Second

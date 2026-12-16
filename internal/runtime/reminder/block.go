@@ -26,6 +26,9 @@ const (
 	ProviderMemoryRecall = "memory-recall"
 	// ProviderGroup is the roster of the group this session joined.
 	ProviderGroup = "group"
+	// ProviderAgents carries the predefined-agent catalog on user messages so
+	// tool schemas stay stable when agent definitions change.
+	ProviderAgents = "agents"
 	// ProviderRecipe is the workspace recipe bound to this session. It is a
 	// stable tail reminder: binding or removing a recipe changes the next user
 	// message without rewriting the cached system prompt.

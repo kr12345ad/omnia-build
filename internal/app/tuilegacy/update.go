@@ -117,9 +117,6 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if refresh := m.syncSubscriptionUsage(); refresh != nil {
 		cmd = tea.Batch(cmd, refresh)
 	}
-	if refresh := m.syncGitBar(); refresh != nil {
-		cmd = tea.Batch(cmd, refresh)
-	}
 	if print := m.flushVisibleOverflow(); print != nil {
 		cmd = tea.Batch(cmd, print)
 	}
@@ -198,10 +195,6 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleSubscriptionUsage(msg)
 	case subscriptionUsageTick:
 		return m, m.handleSubscriptionUsageTick(msg)
-	case gitStatusMsg:
-		return m, m.handleGitStatus(msg)
-	case gitBarTickMsg:
-		return m, m.handleGitBarTick(msg)
 	case tea.KeyPressMsg:
 		if c, ok := m.routeKeypress(msg); ok {
 			return m, c
@@ -395,23 +388,6 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.conv.AddNotice("Context bar off")
 		}
 		return m, nil
-	case input.GitBarSavedMsg:
-		m.env.ShowGitBar = msg.On
-		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
-			log.Logger().Warn("reload settings after Git-bar save failed", zap.Error(err))
-		} else {
-			m.env.ShowGitBar = m.features.Setting.Snapshot().ShowGitBar()
-		}
-		state := "off"
-		if m.env.ShowGitBar {
-			state = "on"
-		}
-		if m.env.ShowGitBar != msg.On {
-			m.conv.AddNotice("Saved, but a project setting keeps Git bar " + state)
-		} else {
-			m.conv.AddNotice("Git bar " + state)
-		}
-		return m, nil
 	case input.ThinkingDisplaySavedMsg:
 		// Update the live render flag so the tail and the scrollback flush
 		// reflect the choice immediately, then refresh the in-memory handle for
@@ -520,19 +496,10 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.features.Reminder.RequeueSystemReminders()
 		return m, nil
 	case input.AgentToggleMsg:
-		// Why stop on toggle: the agents directory lives in the Agent tool's
-		// description, which is frozen at agent build time. Stopping forces
-		// ensureAgentRuntime to rebuild on the next user turn with the new
-		// directory. Why guard on Stream.Active: stopping mid-stream would
-		// orphan in-flight tool calls and the partial assistant turn —
-		// leave the toggle pending; ensureAgentRuntime will see the updated
-		// store the next time it actually rebuilds.
-		if m.features.Agent.Active() && !m.conv.Stream.Active {
-			if err := m.StopAgentRuntime(); err != nil {
-				m.conv.AddNotice(err.Error())
-				return m, tea.Batch(m.CommitMessages()...)
-			}
-		}
+		// The catalog rides in a system reminder, not the Agent tool schema,
+		// so a toggle appends fresh context on the next user message without
+		// rebuilding the runtime or invalidating the cached prefix.
+		m.features.Reminder.RequeueSystemReminders()
 		return m, nil
 	case turnFinalizedMsg:
 		if !m.pendingMessages.Finalize(msg.receipt) {

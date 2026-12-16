@@ -109,9 +109,6 @@ type Data struct {
 	// "unset"; nil (unset) means off — the bar is opt-in. The numeric
 	// "X/Y" context label is unaffected and always shows.
 	ContextBar *bool `json:"contextBar,omitempty"`
-	// GitBar enables the optional repository status row. Nil means off;
-	// a pointer preserves an explicit false across settings overlays.
-	GitBar *bool `json:"gitBar,omitempty"`
 	// ThinkingDisplay selects how the model's reasoning is drawn: "full",
 	// "collapsed", or "hidden" (see the ThinkingDisplay* constants). Empty or
 	// unrecognized resolves to DefaultThinkingDisplay. Read via
@@ -439,11 +436,6 @@ func (s AutoSkillSettings) Validate() error {
 // Nil (unset) resolves to off — the bar is opt-in.
 func (s *Data) ShowContextBar() bool {
 	return s != nil && s.ContextBar != nil && *s.ContextBar
-}
-
-// ShowGitBar reports whether the optional repository status row is enabled.
-func (s *Data) ShowGitBar() bool {
-	return s != nil && s.GitBar != nil && *s.GitBar
 }
 
 // DefaultBashPreviewLines and MaxBashPreviewLines bound a shell row's output
@@ -869,7 +861,6 @@ func (s *Data) Clone() *Data {
 	dst.SkillUpdate = clonePtr(s.SkillUpdate)
 	dst.Compaction = cloneCompactionPolicy(s.Compaction)
 	dst.ContextBar = clonePtr(s.ContextBar)
-	dst.GitBar = clonePtr(s.GitBar)
 	dst.BashPreviewLines = clonePtr(s.BashPreviewLines)
 	dst.AgentPreviewLines = clonePtr(s.AgentPreviewLines)
 	empty := NewData() // the maps are never nil on a clone

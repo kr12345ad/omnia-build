@@ -85,7 +85,6 @@ type model struct {
 	features          appFeatures          // Feature handles used by the root model
 	learnedStores     *learnedStoreContext // live cwd/settings source for /memory inventories
 	subscriptionUsage subscriptionUsageState
-	gitBar            gitBarState // optional local repository snapshot and poll generation
 
 	// welcomePending marks the startup splash as not yet frozen into scrollback.
 	// While set, the splash renders live above the input (visible from launch
@@ -210,7 +209,6 @@ func (m *model) Init() tea.Cmd {
 		awaitMCPToolsChanged(m.mcpToolsChanged),
 		autoUpdate(m.env.Version, m.features.Setting.AutoUpdate()),
 		refreshModelData(),
-		m.syncGitBar(),
 		m.syncSubscriptionUsage(),
 		func() tea.Msg { return copilotQuotaTick{} },
 	}

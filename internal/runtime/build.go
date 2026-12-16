@@ -22,6 +22,7 @@ import (
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/skill"
+	"github.com/genai-io/san/internal/snapshot"
 	"github.com/genai-io/san/internal/task"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/fs"
@@ -106,6 +107,9 @@ type BuildParams struct {
 	Recording *session.Session
 	recorder  *session.Recorder
 	resuming  bool
+	// SnapshotTracker overrides the per-recording workspace snapshot store used
+	// for /undo file rollback. Nil auto-derives a tracker beside Recording.
+	SnapshotTracker *snapshot.Tracker
 
 	// FileCache tracks the files the session touched; an automatic compaction
 	// restores the most recent ones. Nil restores none.
@@ -301,7 +305,23 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 	}))
 	tools := tool.AdaptToolRegistry(schemas, cwdFunc, adaptOpts...)
 	p.addTools(tools)
+	snapshotTracker := p.SnapshotTracker
+	if snapshotTracker == nil && p.Recording != nil {
+		recordingSnapshot := p.Recording.Snapshot()
+		workspace := recordingSnapshot.Identity().InitialCWD
+		if workspace == "" {
+			workspace = p.CWD
+		}
+		if workspace == "" {
+			workspace = cwdFunc()
+		}
+		snapshotTracker = snapshot.TrackerForSession(p.Recording.Path(), workspace)
+	}
+	if snapshotTracker != nil {
+		tools.WrapAll(func(t core.Tool) core.Tool { return snapshot.WrapTool(t, snapshotTracker) })
+	}
 
+	var cfg core.Config
 	compactClient := client
 	cache := p.FileCache
 	compactFunc := func(ctx context.Context, msgs []core.Message) (core.Compaction, error) {
@@ -341,14 +361,39 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 			TokensBefore: tokensBefore,
 			Details:      details,
 		})
-		text := core.BuildCompactionText(toSummarize)
-		resp, err := compactClient.CompleteUncached(ctx, system.ResolveCompactPrompt(p.CompactionPolicy), []core.Message{core.UserMessage(text, nil)}, nil, core.CompactMaxTokens, scope.Admission())
-		if err != nil {
-			return result, err
+		summary := ""
+		customPrompt := p.CompactionPolicy != nil && p.CompactionPolicy().PromptText() != ""
+		if !customPrompt {
+			// Reuse the previous request's prefix: adapt the summarized slice
+			// exactly as inference does, including request-only recall
+			// inserts frozen for retry, then append the instruction as a new
+			// user turn. The provider can serve the whole prefix from cache.
+			prefix := compactClient.RequestMessages(toSummarize)
+			if cfg.Inference.AppendContext != nil {
+				prefix, _ = cfg.Inference.AppendContext(prefix, true)
+			}
+			resp, err := compactClient.CompletePrefixedInstruction(ctx, sys.Prompt(), prefix, tools.Schemas(), system.CompactInPlacePrompt(), core.CompactMaxTokens, scope.Admission())
+			if err == nil {
+				summary = strings.TrimSpace(resp.Content.Text())
+				if summary == "" {
+					return result, fmt.Errorf("compaction produced empty summary")
+				}
+			} else if !ai.IsContextExceeded(err) {
+				return result, err
+			}
 		}
-		summary := strings.TrimSpace(resp.Content.Text())
 		if summary == "" {
-			return result, fmt.Errorf("compaction produced empty summary")
+			// Custom prompts and over-limit histories use the standalone
+			// flattened transcript path.
+			text := core.BuildCompactionText(toSummarize)
+			resp, err := compactClient.CompleteUncached(ctx, system.ResolveCompactPrompt(p.CompactionPolicy), []core.Message{core.UserMessage(text, nil)}, nil, core.CompactMaxTokens, scope.Admission())
+			if err != nil {
+				return result, err
+			}
+			summary = strings.TrimSpace(resp.Content.Text())
+			if summary == "" {
+				return result, fmt.Errorf("compaction produced empty summary")
+			}
 		}
 		if len(kept) == 0 {
 			result.Summary = core.WithRecentRequests(summary, msgs, budget)
@@ -378,7 +423,7 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		pg.Close()
 		return nil, nil, err
 	}
-	cfg := core.Config{
+	cfg = core.Config{
 		ID: "main",
 		Inference: core.InferenceConfig{
 			ResolveClient: client.TurnClient,

@@ -11,7 +11,7 @@ import (
 )
 
 func isAppearanceBar(opt appearanceOption) bool {
-	return opt.kind == kindContextBar || opt.kind == kindGitBar
+	return opt.kind == kindContextBar
 }
 
 // resetBarChoices initializes the compact toggles from the saved preferences.
@@ -22,8 +22,6 @@ func (p *appearancePanel) resetBarChoices() {
 		switch p.options[i].kind {
 		case kindContextBar:
 			p.options[i].barOn = p.barBaseline
-		case kindGitBar:
-			p.options[i].barOn = p.gitBarBaseline
 		case kindBashPreview:
 			p.options[i].previewLines = p.bashPreviewBaseline
 		case kindAgentPreview:

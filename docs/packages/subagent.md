@@ -93,10 +93,13 @@ func ResetDefaultRegistry()           // test-only
 - The Agent panel's Built-in tab contains one default `Agent` entry. Explorer
   and Editor presets are removed. Enabled user/project/plugin definitions are
   automatically discoverable through **Available predefined agents** in the
-  Agent tool description. `AgentCatalog` lists only names, descriptions, and
-  optional `when-to-use` hints; full charters, models, tool rules and permission
-  modes stay out of the main discovery context. Disabled and persona-hidden
-  definitions are omitted, and the catalog refreshes whenever schemas rebuild.
+  `agents` system reminder attached to main-session user messages, keeping the
+  Agent tool schema static for prompt-cache stability. `AgentCatalog` lists
+  only names, descriptions, and optional `when-to-use` hints; full charters,
+  models, tool rules and permission modes stay out of the main discovery
+  context. Disabled and persona-hidden definitions are omitted, and toggling
+  an agent requeues the reminder for the next user message instead of
+  rebuilding the runtime.
 - The Agent schema defaults to direct work. Delegation weighs context isolation,
   parallel execution, or distinct capabilities against briefing, repeated reads,
   and result verification. Catalog matches describe suitability after that

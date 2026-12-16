@@ -22,6 +22,7 @@ import (
 	"github.com/genai-io/san/internal/runtime/reminder"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
+	"github.com/genai-io/san/internal/snapshot"
 	"github.com/genai-io/san/internal/task"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/fs"
@@ -729,6 +730,16 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 			tools.Add(t, "mcp:"+t.Schema().Name)
 		}
 	}
+	if run.recording != nil {
+		recordingSnapshot := run.recording.Snapshot()
+		workspace := recordingSnapshot.Identity().InitialCWD
+		if workspace == "" {
+			workspace = run.currentCwd()
+		}
+		if tracker := snapshot.TrackerForSession(run.recording.Path(), workspace); tracker != nil {
+			tools.WrapAll(func(t core.Tool) core.Tool { return snapshot.WrapTool(t, tracker) })
+		}
+	}
 
 	cause := "boot"
 	if run.recorder != nil || run.req.ResumeTaskID != "" {
@@ -763,8 +774,16 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 			Options:       llmClient.CallOptions,
 		},
 		Compaction: core.CompactionConfig{
-			Budget:    llmClient.CompactionThresholdFunc(e.compactionPolicy),
-			Summarize: subagentCompactFunc(llmClient, run.originalPrompt, run.recording, e.compactionPolicy, run.taskReminders()...),
+			Budget: llmClient.CompactionThresholdFunc(e.compactionPolicy),
+			Summarize: subagentCompactFunc(subagentCompactOptions{
+				client:    llmClient,
+				task:      run.originalPrompt,
+				owner:     run.recording,
+				policy:    e.compactionPolicy,
+				system:    sys.Prompt,
+				tools:     tools.Schemas,
+				reminders: run.taskReminders(),
+			}),
 		},
 		System:    sys,
 		Tools:     tools,
@@ -826,25 +845,52 @@ func fileReadToolGuidance(schemas []core.ToolSchema, mode PermissionMode) string
 	return guidance
 }
 
+type subagentCompactOptions struct {
+	client    *llm.Client
+	task      string
+	owner     *session.Session
+	policy    func() core.CompactionPolicy
+	system    func() string
+	tools     func() []core.ToolSchema
+	reminders []string
+}
+
 // subagentCompactFunc summarizes the conversation on the run's own model so
 // long subagent runs survive context-window pressure instead of dying on
 // prompt-too-long. The task is re-attached verbatim after the summary: it is
 // the one message a one-shot worker cannot afford to have paraphrased.
-func subagentCompactFunc(client *llm.Client, task string, owner *session.Session, policy func() core.CompactionPolicy, reminders ...string) func(context.Context, []core.Message) (core.Compaction, error) {
+func subagentCompactFunc(o subagentCompactOptions) func(context.Context, []core.Message) (core.Compaction, error) {
 	return func(ctx context.Context, msgs []core.Message) (core.Compaction, error) {
-		scope := owner.Completion(session.PurposeCompaction)
+		scope := o.owner.Completion(session.PurposeCompaction)
 		result := scope.Compaction("")
-		text := core.BuildCompactionText(msgs)
-		resp, err := client.CompleteUncached(ctx, system.ResolveCompactPrompt(policy), []core.Message{core.UserMessage(text, nil)}, nil, core.CompactMaxTokens, scope.Admission())
-		if err != nil {
-			return result, err
+		summary := ""
+		customPrompt := o.policy != nil && o.policy().PromptText() != ""
+		if !customPrompt && o.system != nil && o.tools != nil {
+			if sysPrompt := o.system(); sysPrompt != "" {
+				resp, err := o.client.CompletePrefixedInstruction(ctx, sysPrompt, msgs, o.tools(), system.CompactInPlacePrompt(), core.CompactMaxTokens, scope.Admission())
+				if err == nil {
+					summary = strings.TrimSpace(resp.Content.Text())
+					if summary == "" {
+						return result, fmt.Errorf("compaction produced empty summary")
+					}
+				} else if !ai.IsContextExceeded(err) {
+					return result, err
+				}
+			}
 		}
-		summary := strings.TrimSpace(resp.Content.Text())
 		if summary == "" {
-			return result, fmt.Errorf("compaction produced empty summary")
+			text := core.BuildCompactionText(msgs)
+			resp, err := o.client.CompleteUncached(ctx, system.ResolveCompactPrompt(o.policy), []core.Message{core.UserMessage(text, nil)}, nil, core.CompactMaxTokens, scope.Admission())
+			if err != nil {
+				return result, err
+			}
+			summary = strings.TrimSpace(resp.Content.Text())
+			if summary == "" {
+				return result, fmt.Errorf("compaction produced empty summary")
+			}
 		}
-		result.Summary = withOriginalTask(summary, task)
-		result.Reminders = reminders
+		result.Summary = withOriginalTask(summary, o.task)
+		result.Reminders = o.reminders
 		return result, nil
 	}
 }
