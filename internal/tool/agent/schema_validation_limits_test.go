@@ -18,8 +18,11 @@ func TestAgentSchemaKeepsValidationAndDenialGuidance(t *testing.T) {
 		}
 	}
 	properties := agentToolParameters["properties"].(map[string]any)
-	if len(properties) != 7 || properties["tools"] != nil || properties["allow_tools"] == nil || properties["deny_tools"] == nil {
+	if len(properties) != 6 || properties["tools"] != nil || properties["allow_tools"] == nil || properties["deny_tools"] == nil {
 		t.Fatalf("Agent parameters = %v, want creation fields only", properties)
+	}
+	if _, exists := properties["max_steps"]; exists {
+		t.Fatal("Agent must not expose a per-call step cap")
 	}
 	if _, exists := properties["resume_task_id"]; exists {
 		t.Fatal("Agent must only create sessions")

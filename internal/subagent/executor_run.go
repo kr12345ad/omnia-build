@@ -11,10 +11,8 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/core"
-	"github.com/genai-io/san/internal/core/system"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/infra/log"
-	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/task"
@@ -66,6 +64,8 @@ type preparedRun struct {
 	activity     []string
 	inputTokens  int
 	outputTokens int
+	cacheRead    int
+	cacheWrite   int
 }
 
 func (r *preparedRun) parentID() string {
@@ -120,8 +120,10 @@ func (r *preparedRun) recordUsage(resp *ai.Response) {
 	}
 	r.inputTokens += resp.Usage.Input
 	r.outputTokens += resp.Usage.Output
-	if r.inputTokens > 0 || r.outputTokens > 0 {
-		r.streamActivity(formatUsageActivity(r.inputTokens, r.outputTokens))
+	r.cacheRead += resp.Usage.CacheRead
+	r.cacheWrite += resp.Usage.CacheWrite
+	if r.inputTokens > 0 || r.outputTokens > 0 || r.cacheRead > 0 || r.cacheWrite > 0 {
+		r.streamActivity(formatUsageActivity(r.inputTokens, r.outputTokens, r.cacheRead, r.cacheWrite))
 	}
 }
 
@@ -158,9 +160,9 @@ func (r *preparedRun) finishCwdHandoff(ctx context.Context, id string, canceled 
 	r.cwdMu.Lock()
 	r.cwd = r.batchCwd
 	r.cwdMu.Unlock()
-	if r.system != nil {
-		r.system.Use(system.EnvironmentSection(system.Environment{Cwd: r.batchCwd, Date: time.Now().Format("2006-01-02"), Shell: proc.DefaultShellName()}), "subagent:cwd")
-	}
+	// Do not rewrite the system prompt here: it is the cacheable prefix and
+	// must stay byte-identical across steps of the run. Tools use the updated
+	// cwd; the model learns it from continuation input or tool output.
 	r.batchCwd = ""
 }
 
@@ -285,7 +287,11 @@ func (e *Executor) executePreparedRun(ctx context.Context, run *preparedRun) (ou
 	var onToolExec func(string, map[string]any)
 	if run.req.OnActivity != nil {
 		run.streamActivity(fmt.Sprintf("Model: %s", run.cfg.modelID))
-		run.streamActivity(fmt.Sprintf("Mode: %s · max %d steps", displayPermissionMode(run.cfg.permMode), run.cfg.maxSteps))
+		if run.cfg.maxSteps > 0 {
+			run.streamActivity(fmt.Sprintf("Mode: %s · max %d steps", displayPermissionMode(run.cfg.permMode), run.cfg.maxSteps))
+		} else {
+			run.streamActivity(fmt.Sprintf("Mode: %s · unlimited steps", displayPermissionMode(run.cfg.permMode)))
+		}
 		onToolExec = func(name string, params map[string]any) {
 			msg := formatToolActivityLimit(name, params, run.req.ActivityMaxChars)
 			if run.req.OnToolStart != nil {
@@ -391,8 +397,13 @@ func (e *Executor) executePreparedRun(ctx context.Context, run *preparedRun) (ou
 	return result, nil
 }
 
-func formatUsageActivity(inputTokens, outputTokens int) string {
-	return fmt.Sprintf("Usage: input=%d output=%d", inputTokens, outputTokens)
+func formatUsageActivity(inputTokens, outputTokens, cacheRead, cacheWrite int) string {
+	totalIn := inputTokens + cacheRead + cacheWrite
+	hit := 0.0
+	if totalIn > 0 {
+		hit = float64(cacheRead) / float64(totalIn) * 100
+	}
+	return fmt.Sprintf("Usage: input=%d output=%d cache_hit=%.1f%% (read=%d write=%d)", inputTokens, outputTokens, hit, cacheRead, cacheWrite)
 }
 
 func (e *Executor) logRunCompletion(run *preparedRun, result *core.Result, success bool) {
@@ -402,6 +413,8 @@ func (e *Executor) logRunCompletion(run *preparedRun, result *core.Result, succe
 		zap.Int("steps", result.Steps),
 		zap.Int("inputTokens", result.Usage.Input),
 		zap.Int("outputTokens", result.Usage.Output),
+		zap.Int("cacheReadTokens", result.Usage.CacheRead),
+		zap.Int("cacheWriteTokens", result.Usage.CacheWrite),
 	}
 	if success {
 		log.Logger().Info("Agent completed", logFields...)

@@ -64,7 +64,18 @@ func TestTypedCwdHandoffPersistsBeforeContinuation(t *testing.T) {
 	if status := b.GetStatus(); status.Error != "" {
 		t.Fatalf("continuation: %+v", status)
 	}
-	if !strings.Contains(d.Last().System, "cwd: "+target) {
-		t.Fatalf("continuation environment did not retain cwd: %s", d.Last().System)
+	last := d.Last()
+	foundCwd := false
+	for _, msg := range last.Messages {
+		if strings.Contains(msg.Text(), target) {
+			foundCwd = true
+			break
+		}
+	}
+	if !foundCwd {
+		t.Fatalf("continuation input did not carry updated cwd %s: %+v", target, last.Messages)
+	}
+	if strings.Contains(last.System, "cwd: "+target) {
+		t.Fatalf("continuation rewrote the cached system prefix with cwd: %s", last.System)
 	}
 }

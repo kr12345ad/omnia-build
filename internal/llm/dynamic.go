@@ -33,6 +33,9 @@ type DynamicSpec struct {
 	EnvVars []string
 	// Headers are sent on every request.
 	Headers map[string]string
+	// SessionHeaders, when non-nil, returns headers derived from the active
+	// conversation ID and layered over Headers for cached request routing.
+	SessionHeaders func(sessionID string) map[string]string
 	// Models is the static baseline advertised by the provider. It may be
 	// empty when the endpoint publishes its own listing.
 	Models []ai.Model
@@ -110,7 +113,9 @@ func RegisterDynamic(spec DynamicSpec) error {
 			Headers: copyHeaders(spec.Headers),
 			Models:  append([]ai.Model(nil), models...),
 		}
-		return newVendorProvider(providerName(meta), vendor, cfg), nil
+		provider := newVendorProvider(providerName(meta), vendor, cfg)
+		provider.sessionHeaders = spec.SessionHeaders
+		return provider, nil
 	}
 
 	Register(meta, factory)

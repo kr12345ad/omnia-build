@@ -83,6 +83,13 @@ func TestAgentSchemaOmitsModelOverride(t *testing.T) {
 	}
 }
 
+func TestAgentSchemaOmitsStepLimit(t *testing.T) {
+	properties := agentToolParameters["properties"].(map[string]any)
+	if _, exists := properties["max_steps"]; exists {
+		t.Fatal("Agent schema still exposes max_steps")
+	}
+}
+
 func TestAgentStopSchemaRequiresOnlyTaskID(t *testing.T) {
 	params := (&AgentStopTool{}).Schema().Definition.(map[string]any)
 	required := params["required"].([]string)

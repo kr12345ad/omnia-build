@@ -302,7 +302,14 @@ for later delivery; task logs never write to the event log.
 
 - `Agent` starts a fresh conversation. Its brief should include the working
   directory, relevant paths, constraints, and validation plan. `run_in_background`
-  and `max_steps` configure this initial run; use `SendMessage` for follow-up.
+  configures this initial run; subagents have no default step cap (an agent
+  definition may set an optional `max-steps`). Use `SendMessage` for follow-up.
+- Cache-safe prompt layout: the subagent system prompt (charter, tool
+  constraints, static platform/shell) is built once per execution and never
+  rewritten when a tool changes cwd. Initial date/cwd ride in the task's tail
+  system reminder; continuation input carries the current cwd. The model-facing
+  `Agent` tool has no `max_steps` argument and subagents default to unlimited
+  steps; an agent definition may still opt into `max-steps`.
 - Continuation restores the original policy, including tool denies, and shows it
   in the approval preview. Messaging cannot bypass disabled Agent execution or
   a disabled agent definition.

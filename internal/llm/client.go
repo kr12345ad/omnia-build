@@ -5,6 +5,7 @@ import (
 
 	"context"
 	"errors"
+	"strings"
 	"sync"
 
 	"github.com/genai-io/san/internal/core"
@@ -38,6 +39,7 @@ type Client struct {
 
 	mu             sync.RWMutex
 	thinkingEffort string
+	sessionID      string
 
 	limits modelLimits
 }
@@ -127,12 +129,28 @@ func NewClient(p Provider, model string, maxTokens int) *Client {
 // because the headers can depend on them: see TurnHeaders.
 func (l *Client) TurnClient(msgs []core.Message) (*ai.Client, error) {
 	l.mu.RLock()
-	p, model := l.provider, l.model
+	p, model, sessionID := l.provider, l.model, l.sessionID
 	l.mu.RUnlock()
 	if p == nil {
 		return nil, errors.New("llm: no provider")
 	}
-	return p.Client(model, TurnHeaders(p, msgs))
+	headers := mergeHeaders(TurnHeaders(p, msgs), SessionHeaders(p, sessionID))
+	return p.Client(model, headers)
+}
+
+// SetSessionID binds this client to one conversation so providers can keep
+// per-session routing (and therefore prompt-cache affinity) stable.
+func (l *Client) SetSessionID(sessionID string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.sessionID = strings.TrimSpace(sessionID)
+}
+
+// SessionID returns the conversation ID bound to this client.
+func (l *Client) SessionID() string {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return l.sessionID
 }
 
 // CallOptions are the settings this client carries into every inference: the
@@ -304,5 +322,6 @@ func (l *Client) completionOpts(msgs []core.Message, tools []ToolSchema, sysProm
 		Tools:          tools,
 		SystemPrompt:   sysPrompt,
 		ThinkingEffort: l.ThinkingEffort(),
+		SessionID:      l.SessionID(),
 	}
 }

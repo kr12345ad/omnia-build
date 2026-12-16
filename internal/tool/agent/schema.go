@@ -64,10 +64,6 @@ var agentToolParameters = map[string]any{
 			"type":        "boolean",
 			"description": "Defaults to false for new work: foreground calls in the same batch run concurrently, and the batch waits for all results before your next inference. Set true when you can continue useful independent work without this result; background completion will be notified separately.",
 		},
-		"max_steps": map[string]any{
-			"type":        "number",
-			"description": "Maximum number of LLM inference steps. A positive value overrides the execution budget. New work defaults to the selected agent's configured budget (500 unless configured otherwise).",
-		},
 	},
 	"required": []string{"description", "prompt"},
 }

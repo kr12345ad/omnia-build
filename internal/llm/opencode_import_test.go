@@ -99,6 +99,23 @@ func TestOpenCodeHeaders(t *testing.T) {
 	if _, ok := other["x-opencode-session"]; ok {
 		t.Fatal("non-OpenCode provider received an OpenCode session header")
 	}
+
+	sessions := openCodeSessionHeaders("opencode-go")
+	if sessions == nil {
+		t.Fatal("opencode-go should provide conversation session headers")
+	}
+	if got := sessions("abc123")["x-opencode-session"]; got != "ses_abc123" {
+		t.Fatalf("session header = %q, want ses_abc123", got)
+	}
+	if got := sessions("ses_already")["x-opencode-session"]; got != "ses_already" {
+		t.Fatalf("existing prefix changed: %q", got)
+	}
+	if got := sessions("  ")["x-opencode-session"]; got != "" {
+		t.Fatalf("empty session produced header %q", got)
+	}
+	if openCodeSessionHeaders("test-compat") != nil {
+		t.Fatal("non-OpenCode provider should not add session headers")
+	}
 }
 
 func contains(values []string, want string) bool {

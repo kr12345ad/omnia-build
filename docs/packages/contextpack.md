@@ -23,6 +23,14 @@ and a tail-only append leaves the prefix and its fingerprint unchanged.
 Changing a stable slot's content or block IDs changes the fingerprint and sets
 `PrefixChanged` on the next `Build`.
 
+The runtime follows the same discipline even where it sends the native
+tool/system/message request directly: main and subagent system prompts exclude
+volatile cwd/date (those travel in reminders), tool schemas are sorted
+deterministically, subagent cwd handoffs never rewrite the system prompt, the
+fast-recall queue keeps existing request-only insertions append-only rather
+than dropping old ones under capacity pressure, and OpenCode gateway headers
+use a per-conversation session ID for stable prompt-cache routing.
+
 For `/context cache` (not wired yet), the TUI will keep one `Builder` per
 session, set the stable slots once, append tail entries per turn, and call
 `Build()`. `Layout.PrefixChanged()` and `Fingerprint.Short()` report whether

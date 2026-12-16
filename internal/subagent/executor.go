@@ -391,9 +391,9 @@ func (e *Executor) RunBackground(req tool.AgentExecRequest) (*task.AgentTask, er
 		next.OnTextDelta, next.OnTextEnd = req.OnTextDelta, req.OnTextEnd
 		next.OnToolStart, next.OnToolResult = req.OnToolStart, req.OnToolResult
 		next.ActivityMaxChars = req.ActivityMaxChars
-		// Each explicit continuation gets a finite step budget. Retain the
-		// original budget unless the caller explicitly supplies a new one;
-		// configuration, model and permission policy remain frozen.
+		// Retain the original step budget (zero means unlimited) unless the
+		// caller explicitly supplies a new one; configuration, model and
+		// permission policy remain frozen.
 		cfg := *state.cfg
 		if req.MaxSteps > 0 {
 			cfg.maxSteps = req.MaxSteps
@@ -581,6 +581,9 @@ func (e *Executor) prepareRunConfig(ctx context.Context, req tool.AgentExecReque
 	permMode := resolved.mode
 	displayName := displayAgentName(config.Name)
 
+	// Zero means unlimited. Only an explicit agent-definition budget or an
+	// internal caller's request can introduce a cap; the model-facing Agent
+	// tool no longer exposes max_steps.
 	maxSteps := config.MaxSteps
 	if maxSteps <= 0 {
 		maxSteps = defaultMaxSteps
@@ -644,9 +647,13 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 	// ride on the first user message as <system-reminder> blocks built by
 	// loadConversation, keeping subagents on the same harness channel
 	// pattern as the main agent.
+	// The system prompt is a cacheable prefix: keep it static for the whole
+	// run. Date and cwd travel in the task's tail reminder (and continuation
+	// input) instead of being rewritten into the system section when a tool
+	// changes directories.
 	sys := system.Build(core.ScopeSubagent,
 		system.WithSubagentIdentity(brief),
-		system.WithEnvironment(system.Environment{Cwd: run.currentCwd(), Date: time.Now().Format("2006-01-02"), Shell: proc.DefaultShellName()}),
+		system.WithEnvironment(system.Environment{Shell: proc.DefaultShellName()}),
 	)
 	run.system = sys
 	var subSessionID, subProvider, subTranscript string
@@ -745,6 +752,11 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 	})
 
 	llmClient := llm.NewClient(rc.provider, rc.modelID, 0)
+	sessionID := run.req.TaskID
+	if run.recording != nil && run.recording.ID() != "" {
+		sessionID = run.recording.ID()
+	}
+	llmClient.SetSessionID(sessionID)
 	agentConfig := core.Config{
 		Inference: core.InferenceConfig{
 			ResolveClient: llmClient.TurnClient,
@@ -752,7 +764,7 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 		},
 		Compaction: core.CompactionConfig{
 			Budget:    llmClient.CompactionThresholdFunc(e.compactionPolicy),
-			Summarize: subagentCompactFunc(llmClient, run.originalPrompt, run.recording, e.compactionPolicy, run.reminders...),
+			Summarize: subagentCompactFunc(llmClient, run.originalPrompt, run.recording, e.compactionPolicy, run.taskReminders()...),
 		},
 		System:    sys,
 		Tools:     tools,
@@ -845,9 +857,17 @@ func withOriginalTask(summary, task string) string {
 	return summary + "\n\nYour original task, verbatim:\n\n" + task
 }
 
+func (r *preparedRun) taskReminders() []string {
+	reminders := append([]string(nil), r.reminders...)
+	if env := reminder.Wrap(reminder.FormatEnvironment(r.currentCwd(), reminder.Today())); env != "" {
+		reminders = append(reminders, env)
+	}
+	return reminders
+}
+
 func (r *preparedRun) taskMessage() core.Message {
 	msg := core.UserMessage(r.originalPrompt, nil)
-	msg.Content = reminder.AppendBlocks(msg.Content, r.reminders...)
+	msg.Content = reminder.AppendBlocks(msg.Content, r.taskReminders()...)
 	return msg
 }
 

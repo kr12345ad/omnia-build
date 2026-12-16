@@ -395,6 +395,51 @@ func TestTurnClientCarriesTheTurnsOwnHeaders(t *testing.T) {
 	}
 }
 
+// A conversation's session header must layer over the turn headers and follow
+// SetSessionID so prompt-cache routing stays sticky per conversation.
+type sessionHeaderRecordingProvider struct {
+	headerRecordingProvider
+}
+
+func (p *sessionHeaderRecordingProvider) SessionHeaders(sessionID string) map[string]string {
+	if sessionID == "" {
+		return nil
+	}
+	return map[string]string{"X-Session": sessionID}
+}
+
+func TestTurnClientMergesConversationSessionHeaders(t *testing.T) {
+	p := &sessionHeaderRecordingProvider{}
+	client := NewClient(p, "mock", 0)
+	msgs := []core.Message{{Role: ai.RoleUser, Content: ai.TextContent("hi")}}
+
+	client.SetSessionID("conversation-1")
+	if _, err := client.TurnClient(msgs); err != nil {
+		t.Fatalf("TurnClient: %v", err)
+	}
+	if p.got["X-Session"] != "conversation-1" || p.got["X-Initiator"] != "user" {
+		t.Fatalf("headers = %v, want session + turn headers", p.got)
+	}
+
+	client.SetSessionID("conversation-2")
+	if _, err := client.TurnClient(msgs); err != nil {
+		t.Fatalf("TurnClient: %v", err)
+	}
+	if p.got["X-Session"] != "conversation-2" {
+		t.Fatalf("session header after switch = %v", p.got)
+	}
+
+	// Utility completions on the same client carry the conversation header too.
+	p.responses = []CompletionResponse{{Content: ai.TextContent("ok")}}
+	p.driver = nil
+	if _, err := client.Complete(context.Background(), "sys", msgs, nil, 10); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	if p.got["X-Session"] != "conversation-2" {
+		t.Fatalf("utility completion headers = %v", p.got)
+	}
+}
+
 // A provider whose headers never vary gets none, rather than an empty map that
 // would key its client cache differently from a nil one.
 func TestTurnClientSendsNoHeadersForAPlainProvider(t *testing.T) {

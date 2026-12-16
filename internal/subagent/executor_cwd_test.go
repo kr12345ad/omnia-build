@@ -41,7 +41,8 @@ func TestWorkerCwdBatchOrderAndCancellation(t *testing.T) {
 		for _, canceled := range []bool{false, true} {
 			initial := t.TempDir()
 			first, last := filepath.Join(initial, "first"), filepath.Join(initial, "last")
-			run := &preparedRun{cwd: initial, system: system.Build(core.ScopeSubagent, system.WithEnvironment(system.Environment{Cwd: initial}))}
+			run := &preparedRun{cwd: initial, system: system.Build(core.ScopeSubagent, system.WithEnvironment(system.Environment{Shell: "zsh"}))}
+			promptBefore := run.system.Prompt()
 			ctx, cancel := context.WithCancel(context.Background())
 			run.forwardEvent(ctx, sdkagent.ToolStart{ID: "first"})
 			run.forwardEvent(ctx, sdkagent.ToolStart{ID: "last"})
@@ -82,6 +83,9 @@ func TestWorkerCwdBatchOrderAndCancellation(t *testing.T) {
 			}
 			if got := run.currentCwd(); got != want {
 				t.Fatalf("reversed=%v canceled=%v cwd=%s want=%s", reversed, canceled, got, want)
+			}
+			if got := run.system.Prompt(); got != promptBefore {
+				t.Fatalf("cwd handoff mutated cached system prefix:\nbefore=%s\nafter=%s", promptBefore, got)
 			}
 			for _, id := range ids {
 				if effect, ok := run.sideEffects.Load(id); ok {

@@ -5,6 +5,7 @@ import (
 
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/genai-io/san/internal/core"
 )
@@ -123,6 +124,7 @@ type CompletionOptions struct {
 	ThinkingEffort string
 	ToolChoice     ai.ToolChoice
 	CacheRetention ai.CacheRetention
+	SessionID      string
 	Admission      CompletionAdmission
 }
 
@@ -203,17 +205,17 @@ func Complete(ctx context.Context, provider Provider, opts CompletionOptions) (C
 		callOpts = append(callOpts, ai.WithCacheRetention(opts.CacheRetention))
 	}
 	callOpts = append(callOpts, callOptions(opts.MaxTokens, opts.ThinkingEffort, opts.Temperature)...)
-	return complete(ctx, provider, opts.Model, opts.Messages, opts.Admission, opts.Schema, callOpts...)
+	return complete(ctx, provider, opts.Model, opts.SessionID, opts.Messages, opts.Admission, opts.Schema, callOpts...)
 }
 
 // CompleteRequest makes an independent completion with a captured SDK request.
 // It does not continue the original inference or share its transport state.
 func CompleteRequest(ctx context.Context, provider Provider, model string, request *ai.Request, admission CompletionAdmission) (CompletionResponse, error) {
-	return complete(ctx, provider, model, request.Messages, admission, nil, func(r *ai.Request) { *r = *request })
+	return complete(ctx, provider, model, "", request.Messages, admission, nil, func(r *ai.Request) { *r = *request })
 }
 
-func complete(ctx context.Context, provider Provider, model string, messages []core.Message, admission CompletionAdmission, schema *ai.Schema, callOpts ...ai.Option) (CompletionResponse, error) {
-	headers := TurnHeaders(provider, messages)
+func complete(ctx context.Context, provider Provider, model, sessionID string, messages []core.Message, admission CompletionAdmission, schema *ai.Schema, callOpts ...ai.Option) (CompletionResponse, error) {
+	headers := mergeHeaders(TurnHeaders(provider, messages), SessionHeaders(provider, sessionID))
 	var client *ai.Client
 	var err error
 	if vendor, ok := provider.(*vendorProvider); ok {
@@ -325,4 +327,43 @@ func TurnHeaders(p Provider, msgs []core.Message) map[string]string {
 		return nil
 	}
 	return th.TurnHeaders(msgs)
+}
+
+// SessionHeaderProvider is implemented by an endpoint whose request-routing
+// headers depend on the conversation. OpenCode's gateway uses a stable
+// x-opencode-session value per conversation so prompt-cache routing stays
+// sticky; one process-wide ID would mix unrelated sessions.
+type SessionHeaderProvider interface {
+	SessionHeaders(sessionID string) map[string]string
+}
+
+// SessionHeaders returns the conversation-scoped headers for p. Nil means the
+// provider has none or sessionID is empty.
+func SessionHeaders(p Provider, sessionID string) map[string]string {
+	if strings.TrimSpace(sessionID) == "" {
+		return nil
+	}
+	sh, ok := p.(SessionHeaderProvider)
+	if !ok {
+		return nil
+	}
+	return sh.SessionHeaders(sessionID)
+}
+
+// mergeHeaders layers extra on top of base without mutating either map.
+func mergeHeaders(base, extra map[string]string) map[string]string {
+	if len(extra) == 0 {
+		return base
+	}
+	if len(base) == 0 {
+		return extra
+	}
+	out := make(map[string]string, len(base)+len(extra))
+	for key, value := range base {
+		out[key] = value
+	}
+	for key, value := range extra {
+		out[key] = value
+	}
+	return out
 }

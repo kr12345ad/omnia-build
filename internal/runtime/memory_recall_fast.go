@@ -50,8 +50,11 @@ type retainedRecallNote struct {
 
 // Limit carryover by both recent user inputs (not tool steps) and note count.
 const (
-	recallUserWindow = 20
-	maxRetainedNotes = 2 * maxRecalled
+	// Retain recalled batches longer and never drop an older insertion to make
+	// room: request-only messages sit inside the cacheable prefix, so removing
+	// or rewriting one invalidates every token after its insertion point.
+	recallUserWindow = 100
+	maxRetainedNotes = 4 * maxRecalled
 )
 
 // MemoryRecalled reports newly used notes after the main request responds.
@@ -197,9 +200,14 @@ func (r *fastRecall) refreshInserts(messages []core.Message, existing activeReca
 	}
 	var rendered []renderedNote
 	seen := make(map[string]bool)
-	add := func(note retainedRecallNote) {
+	add := func(note retainedRecallNote, fresh bool) {
 		id := memoryID(note.note)
 		if !recentUsers[note.windowUserID] || !safeAfter[note.insertAfterID] || seen[id] {
+			return
+		}
+		// Once the retained batches fill the cap, keep the existing prefix
+		// intact and skip new recall insertions rather than dropping old ones.
+		if fresh && len(rendered) >= maxRetainedNotes {
 			return
 		}
 		body := recalledNote(r.store, note.note)
@@ -210,7 +218,7 @@ func (r *fastRecall) refreshInserts(messages []core.Message, existing activeReca
 		rendered = append(rendered, renderedNote{note, body})
 	}
 	for _, note := range r.retainedNotes {
-		add(note)
+		add(note, false)
 	}
 	if last := len(messages) - 1; latestUserID != "" && canInsertRecallAfter(messages, last) {
 		afterID := messages[last].ID
@@ -225,13 +233,12 @@ func (r *fastRecall) refreshInserts(messages []core.Message, existing activeReca
 				add(retainedRecallNote{
 					note: note, windowUserID: latestUserID, insertAfterID: afterID,
 					batchID: r.batchID, fromEarlierInput: lookup.userID != latestUserID,
-				})
+				}, true)
 			}
 			lookup.matches = nil
 		}
 	}
 
-	rendered = rendered[max(0, len(rendered)-maxRetainedNotes):]
 	r.retainedNotes = r.retainedNotes[:0]
 	r.requestInserts = make(map[string][]core.Message)
 	covered := make(map[string]bool, len(rendered))

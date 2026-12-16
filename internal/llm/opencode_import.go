@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -197,16 +198,17 @@ func openCodeDynamicSpec(spec opencodecompat.ProviderSpec) (DynamicSpec, error) 
 		return DynamicSpec{}, err
 	}
 	return DynamicSpec{
-		ID:       spec.ID,
-		Name:     spec.Name,
-		Protocol: spec.Protocol.SDKAPI(),
-		BaseURL:  spec.BaseURL,
-		APIKey:   openCodeAPIKey(spec.Auth),
-		EnvVars:  spec.EnvVars,
-		Headers:  openCodeHeaders(spec.ID, spec.Headers),
-		Models:   aiModels,
-		Compat:   openCodeCompat(spec.Protocol),
-		Order:    200,
+		ID:             spec.ID,
+		Name:           spec.Name,
+		Protocol:       spec.Protocol.SDKAPI(),
+		BaseURL:        spec.BaseURL,
+		APIKey:         openCodeAPIKey(spec.Auth),
+		EnvVars:        spec.EnvVars,
+		Headers:        openCodeHeaders(spec.ID, spec.Headers),
+		SessionHeaders: openCodeSessionHeaders(spec.ID),
+		Models:         aiModels,
+		Compat:         openCodeCompat(spec.Protocol),
+		Order:          200,
 	}, nil
 }
 
@@ -256,6 +258,25 @@ func openCodeHeaders(providerID string, headers map[string]string) map[string]st
 	out["x-opencode-client"] = "omnia-build"
 	out["User-Agent"] = "omnia-build/0.1"
 	return out
+}
+
+// openCodeSessionHeaders returns the per-conversation header override. The
+// static headers still carry a process-local fallback for callers that do not
+// provide a session ID.
+func openCodeSessionHeaders(providerID string) func(string) map[string]string {
+	if providerID != "opencode" && providerID != "opencode-go" {
+		return nil
+	}
+	return func(sessionID string) map[string]string {
+		sessionID = strings.TrimSpace(sessionID)
+		if sessionID == "" {
+			return nil
+		}
+		if !strings.HasPrefix(sessionID, "ses_") {
+			sessionID = "ses_" + sessionID
+		}
+		return map[string]string{"x-opencode-session": sessionID}
+	}
 }
 
 func openCodeSessionID() string {

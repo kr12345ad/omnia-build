@@ -74,7 +74,7 @@ instance，只是今天还写成线性的 skill。凡是把"审查"换成别的�
 取 Argo 的形状——声明式、无环、可参数化。不把 LangGraph 的环当成通用特性收进来。
 
 LangGraph 的头号能力在这里是负资产。环的存在是为了"反复推理直到满意"，
-而 San 的一个节点**本身就是**完整的 reason-and-act 循环：能跑到 500 步、
+而 San 的一个节点**本身就是**完整的 reason-and-act 循环：默认没有步数上限、
 自己调工具、自己判断做完没有。在编排层再实现一遍这个循环，产出的是一个更差的
 副本——每一圈都要重新组 prompt，并丢掉上一圈建立起来的上下文。
 
@@ -92,7 +92,7 @@ LangGraph 的头号能力在这里是负资产。环的存在是为了"反复推
 
 `subagent.Executor.Run` 调 `core.agent.ThinkAct`，后者恰好驱动一次
 `sdkagent.Agent.Run`——也就是 SDK 词汇里的一个 turn：循环跑到模型不再要工具为止。
-一个 turn 里可以有任意多次推理和工具调用，上限是 `defaultMaxSteps`（500）。
+一个 turn 里可以有任意多次推理和工具调用（默认无限；agent 定义可选用 `max-steps` 设定上限）。
 
 turn 一定会终止，终止时带八种 stop reason 之一。
 `interpretStopReason`（`internal/subagent/executor.go:525`）只把其中一种算成功：
@@ -100,7 +100,7 @@ turn 一定会终止，终止时带八种 stop reason 之一。
 | `StopReason` | 含义 | 工作流判定 |
 | --- | --- | --- |
 | `end_turn` | 模型不再要工具了 | 成功 |
-| `max_steps` | 撞到步数上限 | 失败 |
+| `max_steps` | 撞到 agent 定义的可选步数上限 | 失败 |
 | `max_tokens` | 输出被截断，续写也没写完 | 失败 |
 | `refusal` | 模型拒答 | 失败 |
 | `canceled` | 被中止，部分产出保留 | 失败 |

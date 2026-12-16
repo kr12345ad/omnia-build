@@ -46,6 +46,9 @@ type vendorProvider struct {
 	// turnHeaders are the headers whose value depends on what a turn sends,
 	// for the one endpoint that has any. Nil everywhere else.
 	turnHeaders func([]core.Message) map[string]string
+	// sessionHeaders are the headers whose value depends on the conversation,
+	// keeping prompt-cache routing sticky per session. Nil everywhere else.
+	sessionHeaders func(string) map[string]string
 	// copilotRoutes records per-model supported_endpoints from Copilot's live
 	// /models listing so each model opens on its native wire API. Nil elsewhere.
 	copilotRoutes *copilotRouteTable
@@ -92,6 +95,14 @@ func (p *vendorProvider) TurnHeaders(msgs []core.Message) map[string]string {
 		return nil
 	}
 	return p.turnHeaders(msgs)
+}
+
+// SessionHeaders returns conversation-scoped routing headers, when configured.
+func (p *vendorProvider) SessionHeaders(sessionID string) map[string]string {
+	if p.sessionHeaders == nil {
+		return nil
+	}
+	return p.sessionHeaders(sessionID)
 }
 
 // Client returns the SDK client for one model and header set, building and

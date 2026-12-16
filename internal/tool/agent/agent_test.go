@@ -78,6 +78,22 @@ func TestAgentRejectsRemovedOverridesBeforeExecution(t *testing.T) {
 	}
 }
 
+func TestAgentIgnoresModelSuppliedMaxSteps(t *testing.T) {
+	executor := &recordingExecutor{configOK: true}
+	agentTool := NewAgentTool()
+	agentTool.SetExecutor(executor)
+	result := agentTool.Execute(context.Background(), map[string]any{
+		"prompt":    "Audit the repo",
+		"max_steps": float64(30),
+	}, ".")
+	if !result.Success {
+		t.Fatalf("execute failed: %+v", result)
+	}
+	if executor.runReq.MaxSteps != 0 {
+		t.Fatalf("model-supplied max_steps reached executor: %+v", executor.runReq)
+	}
+}
+
 func TestAgentToolPreservesUnfinishedResult(t *testing.T) {
 	for _, cause := range []error{context.Canceled, errors.New("provider unavailable")} {
 		t.Run(cause.Error(), func(t *testing.T) {

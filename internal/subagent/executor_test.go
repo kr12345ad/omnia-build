@@ -907,7 +907,7 @@ func TestParentPermissionModeGetterIsReadPerRequest(t *testing.T) {
 	}
 }
 
-func TestUnnamedAgentUses500Steps(t *testing.T) {
+func TestUnnamedAgentHasNoStepCap(t *testing.T) {
 	config, ok := resolveAgentConfigFrom(Default(), "")
 	if !ok {
 		t.Fatal("unnamed agent config not found")
@@ -915,8 +915,13 @@ func TestUnnamedAgentUses500Steps(t *testing.T) {
 	if config.Name != "" {
 		t.Fatalf("unnamed agent name = %q, want empty", config.Name)
 	}
-	if config.MaxSteps != defaultMaxSteps {
-		t.Fatalf("unnamed agent max steps = %d, want %d", config.MaxSteps, defaultMaxSteps)
+	if config.MaxSteps != 0 || defaultMaxSteps != 0 {
+		t.Fatalf("unnamed agent max steps = %d (default %d), want unlimited (0)", config.MaxSteps, defaultMaxSteps)
+	}
+	executor := &Executor{parentModelID: "parent-model"}
+	rc, err := executor.prepareRunConfig(context.Background(), tool.AgentExecRequest{Prompt: "long task"})
+	if err != nil || rc.maxSteps != 0 {
+		t.Fatalf("default run max steps = %d, err=%v; want unlimited (0)", rc.maxSteps, err)
 	}
 	if configs := NewRegistry().ListConfigs(); len(configs) != 0 {
 		t.Fatalf("registry should have no built-in agent definitions, got %+v", configs)
@@ -951,7 +956,7 @@ func TestPersistSubagentSessionUsesSessionStore(t *testing.T) {
 	}
 	var user, assistant bool
 	for _, message := range projection.Messages() {
-		user = user || message.Role == ai.RoleUser && message.Text() == "Inspect code"
+		user = user || message.Role == ai.RoleUser && strings.Contains(message.Text(), "Inspect code")
 		assistant = assistant || message.Role == ai.RoleAssistant && message.Text() == "hello"
 	}
 	if !user || !assistant {

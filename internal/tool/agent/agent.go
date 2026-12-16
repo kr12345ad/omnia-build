@@ -205,7 +205,9 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 		onQuestion = cb
 	}
 
-	maxSteps := tool.GetInt(params, "max_steps", 0)
+	// Step budgets come from an explicit agent definition only (default:
+	// unlimited). Ignore legacy model-supplied max_steps so a worker cannot
+	// cap itself and fail mid-task.
 
 	// Check executor
 	if t.executor == nil {
@@ -244,7 +246,6 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 		Prompt:              prompt,
 		Description:         description,
 		Background:          runBackground,
-		MaxSteps:            maxSteps,
 		OnIdentity: func(identity toolresult.AgentIdentity) {
 			sdkagent.Report(ctx, sdkagent.Result{Details: toolresult.AgentDetails{Identity: identity}})
 		},

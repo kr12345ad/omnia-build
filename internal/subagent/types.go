@@ -364,8 +364,9 @@ type AgentResult struct {
 const (
 	baseAgentDescription = "Subagent for research and implementation tasks."
 
-	// defaultMaxSteps applies when no positive inference-step budget is set.
-	defaultMaxSteps = 500
+	// defaultMaxSteps is the fallback inference-step budget. Zero means
+	// unlimited: subagents run until they finish, are cancelled, or fail.
+	defaultMaxSteps = 0
 )
 
 // modelAliases maps short model aliases to current-generation model ids.

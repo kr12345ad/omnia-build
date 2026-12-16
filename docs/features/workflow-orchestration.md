@@ -85,7 +85,7 @@ LangGraph's cycles as a general feature.
 
 LangGraph's headline capability is a liability here. A cycle exists to
 "reason repeatedly until satisfied", and a San node is *already* a full
-reason-and-act loop that runs up to 500 steps, calls its own tools, and
+reason-and-act loop with no default step cap, calls its own tools, and
 decides when it is done. Re-implementing that loop in the orchestration
 layer produces a worse copy: every lap re-composes a prompt and loses the
 context the previous lap built.
@@ -107,7 +107,7 @@ Design 6. Three reasons unbounded is out, none of them taste:
 `subagent.Executor.Run` calls `core.agent.ThinkAct`, which drives exactly one
 `sdkagent.Agent.Run` — one turn in the SDK's vocabulary: the loop runs until
 the model stops asking for tools. A turn holds as many inferences and tool
-calls as the work requires, capped by `defaultMaxSteps` (500).
+calls as the work requires (unlimited by default; an agent definition may set an optional `max-steps` cap).
 
 A turn always terminates, with one of eight stop reasons.
 `interpretStopReason` (`internal/subagent/executor.go:525`) treats exactly
@@ -116,7 +116,7 @@ one of them as success:
 | `StopReason` | Meaning | Workflow verdict |
 | --- | --- | --- |
 | `end_turn` | the model stopped asking for tools | success |
-| `max_steps` | hit the step cap | failed |
+| `max_steps` | hit an optional agent-definition step cap | failed |
 | `max_tokens` | output truncated, continuation did not finish it | failed |
 | `refusal` | the model declined | failed |
 | `canceled` | interrupted; partial work preserved | failed |
