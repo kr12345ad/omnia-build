@@ -70,6 +70,7 @@ func (h *Host) openOrResumeSession(ctx context.Context) error {
 
 func (h *Host) resumeSessionByID(ctx context.Context, rawID string) error {
 	h.clearSubagentFocusState()
+	h.clearRedoStack()
 	id, targetHead, err := parseResumeTarget(rawID)
 	if err != nil {
 		return err
@@ -143,6 +144,7 @@ func (h *Host) resumeSessionByID(ctx context.Context, rawID string) error {
 
 func (h *Host) resetConversation() {
 	h.clearSubagentFocusState()
+	h.clearRedoStack()
 	if h.runtime != nil && h.runtime.Active() {
 		h.stopPumps()
 		_ = h.runtime.Stop(context.Background())
@@ -243,7 +245,7 @@ func (h *Host) handleUndoCommand() {
 		h.showWaitFlash("No messages to revert")
 		return
 	}
-	rollback := h.rollbackUndoFiles(tree, from, target)
+	rollback := h.restoreFilesForBranchChange(tree, from, target, false)
 	ctx := context.Background()
 	var proj session.Projection
 	var err error
@@ -257,6 +259,13 @@ func (h *Host) handleUndoCommand() {
 	if err != nil {
 		h.addNotice(chat.NoticeError, fmt.Sprintf("Undo failed: %v", err))
 		return
+	}
+	if from != target {
+		if h.redoSessionID != h.session.ID() {
+			h.redoHeads = nil
+			h.redoSessionID = h.session.ID()
+		}
+		h.redoHeads = append(h.redoHeads, from)
 	}
 	h.clearDockedPrompt()
 	if h.reminders != nil {
@@ -276,13 +285,92 @@ func (h *Host) handleUndoCommand() {
 	}
 }
 
-// rollbackUndoFiles restores files touched by tool calls on the reverted path,
-// including tool calls made by subagent sessions spawned within the reverted
-// turn. Calls are restored newest first so an earlier version wins when one
-// file was edited repeatedly. Missing entries (old sessions or no file changes)
-// are skipped silently; failures leave message reversion intact and are
-// reported.
-func (h *Host) rollbackUndoFiles(tree session.Tree, from, target uint64) snapshot.RollbackResult {
+// handleRedoCommand returns to the branch head left by the most recent /undo,
+// restoring its messages and the file changes reverted with it.
+func (h *Host) handleRedoCommand() {
+	if h.subagentFocus != nil {
+		h.addNotice(chat.NoticeInfo, "Exit the subagent view with Esc before using /redo.")
+		return
+	}
+	if h.streaming || h.compacting {
+		h.addNotice(chat.NoticeWarning, "Wait for the current turn to finish before using /redo.")
+		return
+	}
+	if h.session == nil {
+		h.showWaitFlash("Nothing to redo")
+		return
+	}
+	if len(h.redoHeads) == 0 || (h.redoSessionID != "" && h.redoSessionID != h.session.ID()) {
+		snap := h.session.Snapshot()
+		if derived := session.RedoHeadsFromHistory(snap.Events(), h.session.Tree()); len(derived) > 0 {
+			h.redoHeads = derived
+			h.redoSessionID = h.session.ID()
+		} else {
+			h.clearRedoStack()
+			h.showWaitFlash("Nothing to redo")
+			return
+		}
+	}
+	redoHead := h.redoHeads[len(h.redoHeads)-1]
+	current := h.session.Head()
+	tree := h.session.Tree()
+	if redoHead == 0 || redoHead == current {
+		h.showWaitFlash("Nothing to redo")
+		return
+	}
+	if _, ok := tree.Node(redoHead); !ok || tree.CommonAncestor(redoHead, current) != current {
+		h.redoHeads = h.redoHeads[:len(h.redoHeads)-1]
+		h.showWaitFlash("Nothing to redo")
+		return
+	}
+	oldSnap := h.session.Snapshot()
+	oldCount := len(oldSnap.Messages())
+	restored := h.restoreFilesForBranchChange(tree, redoHead, current, true)
+	ctx := context.Background()
+	var proj session.Projection
+	var err error
+	if h.runtime != nil && h.runtime.Active() {
+		proj, err = h.runtime.SwitchBranch(ctx, h.session, redoHead)
+	} else {
+		if err = h.session.SwitchBranch(ctx, redoHead); err == nil {
+			proj = h.session.Snapshot()
+		}
+	}
+	if err != nil {
+		h.addNotice(chat.NoticeError, fmt.Sprintf("Redo failed: %v", err))
+		return
+	}
+	h.redoHeads = h.redoHeads[:len(h.redoHeads)-1]
+	h.clearDockedPrompt()
+	if h.reminders != nil {
+		h.reminders.RestoreHistory(proj.Messages())
+	}
+	h.rebuildTranscriptFromSession()
+	if len(restored.Restored) > 0 {
+		h.addNotice(chat.NoticeSuccess, formatUndoRestoredNotice(restored))
+	}
+	if restored.Err != nil {
+		h.addNotice(chat.NoticeWarning, fmt.Sprintf("Some files could not be restored: %v", restored.Err))
+	}
+	restoredCount := len(proj.Messages()) - oldCount
+	if restoredCount < 0 {
+		restoredCount = 0
+	}
+	if restoredCount == 1 {
+		h.showWaitFlash("1 message restored")
+	} else {
+		h.showWaitFlash(fmt.Sprintf("%d messages restored", restoredCount))
+	}
+}
+
+// restoreFilesForBranchChange restores files touched by tool calls on the
+// abandoned path between from (the branch tip being left) and target (the
+// common ancestor), including calls made by subagent sessions spawned in the
+// reverted turn. Undo (toAfter=false) restores newest first to before-state
+// trees; redo (toAfter=true) restores oldest first to after-state trees.
+// Missing entries (old sessions or no file changes) are skipped silently;
+// failures leave message reversion intact and are reported.
+func (h *Host) restoreFilesForBranchChange(tree session.Tree, from, target uint64, toAfter bool) snapshot.RollbackResult {
 	if h.session == nil {
 		return snapshot.RollbackResult{}
 	}
@@ -315,8 +403,13 @@ func (h *Host) rollbackUndoFiles(tree session.Tree, from, target uint64) snapsho
 			}
 		}
 	}
-	rollbackReversed := func(tracker *snapshot.Tracker, callIDs []string) {
+	restoreCalls := func(tracker *snapshot.Tracker, callIDs []string) {
 		if tracker == nil || len(callIDs) == 0 {
+			return
+		}
+		if toAfter {
+			r, err := tracker.Redo(callIDs)
+			merge(r, err)
 			return
 		}
 		reversed := make([]string, len(callIDs))
@@ -327,13 +420,13 @@ func (h *Host) rollbackUndoFiles(tree session.Tree, from, target uint64) snapsho
 		merge(r, err)
 	}
 
-	callIDs := tree.AbandonedToolCallIDs(from, target)
-	rollbackReversed(snapshot.TrackerForSession(h.session.Path(), workspace), callIDs)
+	abandoned := tree.Abandoned(from, target)
+	callIDs := session.ToolCallIDs(abandoned)
+	restoreCalls(snapshot.TrackerForSession(h.session.Path(), workspace), callIDs)
 
 	if h.sessions == nil {
 		return result
 	}
-	abandoned := tree.Abandoned(from, target)
 	childIDs, taskIDs := session.ChildSessionReferences(abandoned)
 	if len(taskIDs) > 0 {
 		childIDs = append(childIDs, h.resolveSubagentSessionsForTaskIDs(taskIDs)...)
@@ -355,7 +448,7 @@ func (h *Host) rollbackUndoFiles(tree session.Tree, from, target uint64) snapsho
 			}
 			events := proj.Events()
 			tracker := snapshot.NewTracker(snapshot.DirForSessionID(h.sessions.ProjectDir(), id), workspace)
-			rollbackReversed(tracker, session.ToolCallIDs(events))
+			restoreCalls(tracker, session.ToolCallIDs(events))
 			nestedIDs, nestedTasks := session.ChildSessionReferences(events)
 			if len(nestedTasks) > 0 {
 				nestedIDs = append(nestedIDs, h.resolveSubagentSessionsForTaskIDs(nestedTasks)...)
@@ -390,6 +483,11 @@ func (h *Host) resolveSubagentSessionsForTaskIDs(taskIDs []string) []string {
 		}
 	}
 	return out
+}
+
+func (h *Host) clearRedoStack() {
+	h.redoHeads = nil
+	h.redoSessionID = ""
 }
 
 func formatUndoRestoredNotice(result snapshot.RollbackResult) string {

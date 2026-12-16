@@ -94,6 +94,7 @@ func (h *Host) dispatchTurn(text string) {
 }
 
 func (h *Host) dispatchTurnWithDisplay(text, display string) {
+	h.clearRedoStack()
 	if strings.TrimSpace(display) == "" {
 		display = text
 	}
@@ -158,6 +159,7 @@ func (h *Host) dispatchTurnWithDisplay(text, display string) {
 }
 
 func (h *Host) dispatchSyntheticTurn(prompt, display string, completion *session.Completion) {
+	h.clearRedoStack()
 	if strings.TrimSpace(display) == "" {
 		display = prompt
 	}

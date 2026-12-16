@@ -116,6 +116,7 @@ func (h *Host) switchSessionBranch(target uint64) {
 		return
 	}
 	h.clearSubagentFocusState()
+	h.clearRedoStack()
 	if h.streaming {
 		h.addNotice(chat.NoticeWarning, "Cannot switch branches while streaming.")
 		return

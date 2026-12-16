@@ -277,10 +277,10 @@ func (t *Tracker) readEntry(callID string) (Entry, bool, error) {
 func (t *Tracker) RestoreCall(callID string) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.restoreCallLocked(callID)
+	return t.restoreCallLocked(callID, false)
 }
 
-func (t *Tracker) restoreCallLocked(callID string) ([]string, error) {
+func (t *Tracker) restoreCallLocked(callID string, after bool) ([]string, error) {
 	if strings.TrimSpace(callID) == "" {
 		return nil, nil
 	}
@@ -294,10 +294,14 @@ func (t *Tracker) restoreCallLocked(callID string) ([]string, error) {
 	if err := t.ensureLocked(); err != nil {
 		return nil, err
 	}
+	tree := entry.Before
+	if after {
+		tree = entry.After
+	}
 	var restored []string
 	var errs []error
 	for _, rel := range entry.Paths {
-		if err := t.restorePathLocked(entry.Before, rel); err != nil {
+		if err := t.restorePathLocked(tree, rel); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", rel, err))
 			continue
 		}
@@ -313,6 +317,19 @@ func (t *Tracker) restoreCallLocked(callID string) ([]string, error) {
 func (t *Tracker) Rollback(callIDs []string) (RollbackResult, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	return t.restoreEntriesLocked(callIDs, false)
+}
+
+// Redo restores the given calls to their after-tree state in the given order.
+// Callers restoring a reverted turn should pass call IDs oldest first so the
+// latest call's version wins for repeatedly edited files.
+func (t *Tracker) Redo(callIDs []string) (RollbackResult, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.restoreEntriesLocked(callIDs, true)
+}
+
+func (t *Tracker) restoreEntriesLocked(callIDs []string, after bool) (RollbackResult, error) {
 	if len(callIDs) == 0 {
 		return RollbackResult{}, nil
 	}
@@ -351,7 +368,7 @@ func (t *Tracker) Rollback(callIDs []string) (RollbackResult, error) {
 			continue
 		}
 		result.Calls++
-		restored, err := t.restoreCallLocked(entry.CallID)
+		restored, err := t.restoreCallLocked(entry.CallID, after)
 		if err != nil {
 			errs = append(errs, err)
 		}

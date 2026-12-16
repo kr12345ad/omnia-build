@@ -222,6 +222,10 @@ func (h *Host) handleSlashCommand(text string) bool {
 		h.handleUndoCommand()
 		return true
 
+	case "redo":
+		h.handleRedoCommand()
+		return true
+
 	case "tree":
 		h.handleTreeCommand(args)
 		return true
@@ -586,6 +590,7 @@ func (h *Host) openCommandPalette() {
 		{ID: "/settings", Name: "Settings", Meta: "/settings", Description: "Appearance, permissions, context bar, git bar, preview lines"},
 		{ID: "/resume", Name: "Resume Session", Meta: "/resume", Description: "Browse, resume, fork, or delete saved sessions"},
 		{ID: "/undo", Name: "Undo Last Turn", Meta: "/undo", Description: "Revert the last user message, its replies, and its file changes"},
+		{ID: "/redo", Name: "Redo Last Turn", Meta: "/redo", Description: "Restore the last undone user message, its replies, and its file changes"},
 		{ID: "/tree", Name: "Session Tree", Meta: "/tree", Description: "Browse and switch branches in this session"},
 		{ID: "/history", Name: "Session History", Meta: "/history", Description: "Browse turns and expand tool outputs"},
 		{ID: "/memory", Name: "Memory & Instructions", Meta: "/memory", Description: "Inspect AGENTS.md files and repository auto-memory"},

@@ -105,6 +105,24 @@ func TestTrackerCaptureRecordRollback(t *testing.T) {
 	if err != nil || result.Calls != 0 || len(result.Restored) != 0 {
 		t.Fatalf("missing rollback = %+v, %v", result, err)
 	}
+
+	// Redo restores calls oldest first so the latest after-state wins.
+	redo, err := tracker.Redo([]string{"call-1", "call-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if redo.Calls != 2 {
+		t.Fatalf("redo calls = %d, want 2", redo.Calls)
+	}
+	if got := readFile(t, filepath.Join(workspace, "a.txt")); got != "three\n" {
+		t.Fatalf("a.txt after redo = %q, want three", got)
+	}
+	if got := readFile(t, filepath.Join(workspace, "nested", "new.txt")); got != "new\n" {
+		t.Fatalf("new.txt after redo = %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(workspace, "nested", "keep.txt")); !os.IsNotExist(err) {
+		t.Fatalf("keep.txt should be deleted again after redo, stat err=%v", err)
+	}
 }
 
 func TestTrackerRecordsNothingForUnchangedCall(t *testing.T) {

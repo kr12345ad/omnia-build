@@ -13,6 +13,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/persona` | Switch the active persona (alias: `/identity`) |
 | `/clear` | Clear chat history |
 | `/undo` | Revert the last user turn, the messages after it, and the file changes made by its tool calls, showing how many messages were reverted above the input bar |
+| `/redo` | Restore the last undone turn, its messages, and its reverted file changes (repeatable for multiple undos) |
 | `/tree` | Browse and switch branches in this session (`/tree label <name>` \| `clear` bookmarks the current head) |
 | `/fork` | Fork the active branch into a new independent session |
 | `/resume` | Resume a previous session |
@@ -55,6 +56,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 - Selector commands (`/models`, `/skills`, `/search`, etc.) open a scrollable picker overlay.
 - `/clear` immediately resets the visible conversation.
 - `/undo` moves the active branch back to just before the most recent user message (removing that turn's assistant/tool messages too), rolls back files changed by those reverted tool calls (restoring earlier contents, removing newly created files, including changes made by subagents spawned in the turn), and shows `<N> messages reverted` above the composer bar. File snapshots live in the project's `snapshots/<session-id>/` store outside the worktree; when history has no snapshots or git is unavailable, `/undo` still reverts the conversation. The abandoned branch remains available in `/tree`.
+- `/redo` reverses the most recent `/undo`: it switches back to the abandoned branch head, restores the reverted messages, and puts the reverted file changes back to their after-tool-call contents (including newly created files). Multiple undos stack, so repeated `/redo` calls restore each turn in order; the stack is cleared by a new prompt or branch switch. It shows `<N> messages restored` above the composer.
 - Opening a subagent from `/subagents` replaces the transcript with that child session's full OpenCode-style view: complete user/assistant messages and expandable tool cards, a live status notice, and a context bar above the composer (`<parent> › <agent> · <description>` with `esc main session`). The composer prompts that subagent directly; while the prompt is empty, **Esc** returns to the parent session. Child transcript updates and tool results appear live while the subagent runs.
 - `/history`, or **Ctrl+O when idle**, opens the session transcript in the
   alternate screen, with the most recent tool result expanded. **Left/Right**

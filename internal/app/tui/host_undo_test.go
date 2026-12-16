@@ -66,6 +66,76 @@ func TestUndoCommandRevertsLastTurnAndShowsFlash(t *testing.T) {
 	if flash := h.layout.Wait.Flash(); flash != "No messages to revert" {
 		t.Fatalf("empty undo flash = %q", flash)
 	}
+
+	h.Submit("/redo")
+	h.Engine().RenderNow()
+	snap = h.session.Snapshot()
+	if active := snap.Messages(); len(active) != 2 || active[0].ID != "u1" || active[1].ID != "a1" {
+		t.Fatalf("active messages after first redo = %+v", active)
+	}
+	if flash := h.layout.Wait.Flash(); flash != "2 messages restored" {
+		t.Fatalf("first redo flash = %q", flash)
+	}
+	h.Submit("/redo")
+	h.Engine().RenderNow()
+	snap = h.session.Snapshot()
+	if active := snap.Messages(); len(active) != 4 || active[2].ID != "u2" || active[3].ID != "a2" {
+		t.Fatalf("active messages after second redo = %+v", active)
+	}
+	if flash := h.layout.Wait.Flash(); flash != "2 messages restored" {
+		t.Fatalf("second redo flash = %q", flash)
+	}
+	h.Submit("/redo")
+	h.Engine().RenderNow()
+	if flash := h.layout.Wait.Flash(); flash != "Nothing to redo" {
+		t.Fatalf("empty redo flash = %q", flash)
+	}
+}
+
+func TestRedoRecoversFromHistoryAfterRestart(t *testing.T) {
+	h, _ := newTestHost(t, 100, 30)
+	ctx := context.Background()
+	appendEvent := func(events ...session.Event) {
+		t.Helper()
+		if err := h.session.Append(ctx, events...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u1 := core.UserMessage("turn", nil)
+	u1.ID = "u-r1"
+	appendEvent(session.Event{Payload: session.MessageAppendPayload{Messages: []ai.Message{u1}}})
+	appendEvent(undoStartEvent(t, h.session))
+	start := h.session.Head()
+	a1 := core.AssistantMessage("done", "", nil)
+	a1.ID = "a-r1"
+	appendEvent(session.Event{Source: &session.EventRef{Seq: start}, Payload: session.MessageAppendPayload{Messages: []ai.Message{a1}}})
+
+	h.rebuildTranscriptFromSession()
+	h.Submit("/undo")
+	h.Engine().RenderNow()
+	snapAfterUndo := h.session.Snapshot()
+	if active := snapAfterUndo.Messages(); len(active) != 0 {
+		t.Fatalf("active after undo = %+v", active)
+	}
+	// Simulate a process restart losing the in-memory redo stack; the session
+	// log's branch.switch history still identifies the abandoned head.
+	h.clearRedoStack()
+	h.Submit("/redo")
+	h.Engine().RenderNow()
+	snap := h.session.Snapshot()
+	if active := snap.Messages(); len(active) != 2 || active[0].ID != "u-r1" || active[1].ID != "a-r1" {
+		t.Fatalf("active after recovered redo = %+v", active)
+	}
+	if flash := h.layout.Wait.Flash(); flash != "2 messages restored" {
+		t.Fatalf("recovered redo flash = %q", flash)
+	}
+	// A previous redo's forward branch.switch is not offered as another undo.
+	h.clearRedoStack()
+	h.Submit("/redo")
+	h.Engine().RenderNow()
+	if flash := h.layout.Wait.Flash(); flash != "Nothing to redo" {
+		t.Fatalf("post-redo history flash = %q", flash)
+	}
 }
 
 func TestUndoCommandRollsBackToolFileChanges(t *testing.T) {
@@ -140,6 +210,26 @@ func TestUndoCommandRollsBackToolFileChanges(t *testing.T) {
 	snap := h.session.Snapshot()
 	if active := snap.Messages(); len(active) != 0 {
 		t.Fatalf("active messages = %+v, want none", active)
+	}
+
+	// /redo brings back the reverted messages and the tool's file changes.
+	h.Submit("/redo")
+	h.Engine().RenderNow()
+	if got, err := os.ReadFile(existing); err != nil || string(got) != "after\n" {
+		t.Fatalf("edited.txt after redo = %q, %v; want after", got, err)
+	}
+	if got, err := os.ReadFile(created); err != nil || string(got) != "new\n" {
+		t.Fatalf("created.txt after redo = %q, %v; want new", got, err)
+	}
+	if flash := h.layout.Wait.Flash(); flash != "3 messages restored" {
+		t.Fatalf("redo flash = %q, want 3 messages restored", flash)
+	}
+	snap = h.session.Snapshot()
+	if active := snap.Messages(); len(active) != 3 || active[0].ID != "u-files" || active[1].ID != "a-files" || active[2].ID != "tr-files" {
+		t.Fatalf("active messages after redo = %+v", active)
+	}
+	if screen := strings.Join(ht.ScreenLines(), "\n"); !strings.Contains(screen, "Restored 2 files") {
+		t.Fatalf("redo screen missing file restore notice:\n%s", screen)
 	}
 }
 

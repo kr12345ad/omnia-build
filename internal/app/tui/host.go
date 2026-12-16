@@ -205,6 +205,8 @@ type Host struct {
 	activeTaskViewerBuild func() []overlay.ListRow
 	subagentFocus         *subagentFocusState
 	deferredMainMail      []mail.Message
+	redoHeads             []uint64
+	redoSessionID         string
 }
 
 // Run initializes San's services and runs the tui-go interactive Host.
