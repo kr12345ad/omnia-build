@@ -832,7 +832,7 @@ func newFocusInterceptTerminal(base term.Terminal, onFocus func(bool), onResize 
 	if base == nil {
 		base = term.NewTTY()
 	}
-	return &focusInterceptTerminal{Terminal: base, onFocus: onFocus, onResize: onResize}
+	return &focusInterceptTerminal{Terminal: newColorProfileTerminal(base), onFocus: onFocus, onResize: onResize}
 }
 
 func (f *focusInterceptTerminal) Start(onInput func([]byte), onResize func(term.Size)) error {
