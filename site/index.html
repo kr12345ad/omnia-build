@@ -1,145 +1,347 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>San — Minimal overhead. Maximum agent.</title>
-<meta name="description" content="An open-source terminal agent in one native binary. Choose your model, shape its behavior, and coordinate agents with control and visibility.">
-<meta property="og:title" content="San — Minimal overhead. Maximum agent.">
-<meta property="og:description" content="A lightweight, model-agnostic terminal agent. Open source, configurable, and built for collaboration.">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://genai-io.github.io/san/">
-<meta property="og:image" content="https://genai-io.github.io/san/san.png">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="san.png">
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
-</head>
-<body>
-<a class="skip-link" href="#top">Skip to content</a>
-<nav id="nav" aria-label="Main navigation">
-  <div class="wrap">
-    <span class="logo"><a href="#top">San<span class="spark">三</span></a></span>
-    <button class="nav-toggle" aria-label="Toggle menu" aria-controls="nav-links" aria-expanded="false">Menu</button>
-    <div class="nav-links" id="nav-links">
-      <a href="#why">Why San</a><a href="#benchmark">Benchmark</a><a href="#community">Community</a>
-      <span class="nav-sep" aria-hidden="true"></span>
-      <a href="getting-started.html">Get started</a><a href="docs.html">Docs</a>
-      <span class="lang-switch">
-        <button class="lang-btn" id="lang-btn" aria-controls="lang-menu" aria-expanded="false"><span id="lang-label">EN</span><span aria-hidden="true">⌄</span></button>
-        <div class="lang-menu" id="lang-menu"><a href="index.html" lang="en" hreflang="en">EN</a><a href="index.zh.html" lang="zh" hreflang="zh">中文</a></div>
-      </span>
-      <a class="nav-cta" href="https://github.com/genai-io/san">GitHub</a>
-    </div>
-  </div>
-</nav>
-<main id="top">
-<header class="hero">
-  <div class="wrap hero-layout">
-    <div class="hero-head">
-      <span class="kicker">Open-source terminal agent</span>
-      <h1>Minimal overhead.<br>Maximum <em>agent</em>.</h1>
-      <p class="sub">One native binary. Your choice of model. Shape agent behavior and coordinate work across agents, with control at every step.</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="getting-started.html">Get started</a>
-        <a class="text-link" href="#intro">Watch the intro →</a>
-      </div>
-    </div>
-    <div class="hero-install">
-      <p class="install-heading">Start with San</p>
-      <div class="install">
-        <div class="install-tabs" role="tablist" aria-label="Install method">
-          <button class="install-tab active" id="tab-brew" role="tab" aria-controls="install-panel" aria-selected="true" data-cmd="brew install genai-io/san/san">Homebrew</button>
-          <button class="install-tab" id="tab-script" role="tab" aria-controls="install-panel" aria-selected="false" tabindex="-1" data-cmd="curl -fsSL https://raw.githubusercontent.com/genai-io/san/main/install.sh | bash">Script</button>
-          <button class="install-tab" id="tab-windows" role="tab" aria-controls="install-panel" aria-selected="false" tabindex="-1" data-cmd="irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1 | iex">Windows</button>
-          <button class="install-tab" id="tab-go" role="tab" aria-controls="install-panel" aria-selected="false" tabindex="-1" data-cmd="go install github.com/genai-io/san/cmd/san@latest">Go</button>
-        </div>
-        <div class="install-body" id="install-panel" role="tabpanel" aria-labelledby="tab-brew" tabindex="0">
-          <code id="install-cmd">brew install genai-io/san/san</code>
-          <button class="copy-btn" data-copy="install-cmd" aria-live="polite">Copy</button>
-        </div>
-      </div>
-      <p class="install-note">macOS, Linux &amp; Windows · Apache 2.0<br><a href="https://github.com/genai-io/san/releases">Releases and downloads</a></p>
-    </div>
-  </div>
-</header>
-<section id="intro" class="intro-section" aria-labelledby="intro-title">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="kicker">A quick introduction</span>
-      <h2 class="section-title" id="intro-title">Meet San in 70 seconds.</h2>
-      <p class="section-sub">From choosing a model to working across agents. The original comic tour, at your pace. Model names and limits are illustrative; <a href="#benchmark">performance figures are version-specific</a>.</p>
-    </div>
-    <div class="intro-player" id="intro-player">
-      <img class="intro-poster" src="intro-poster.webp" width="1280" height="720" alt="San — a lightweight, open-source terminal agent" loading="lazy">
-    </div>
-    <div class="intro-actions">
-      <a class="btn btn-primary" href="intro.html" id="intro-play" aria-controls="intro-player"><span aria-hidden="true">▶&nbsp;</span> Watch intro · 70s</a>
-      <button class="btn btn-ghost" id="intro-pause" type="button" hidden>Pause</button>
-      <button class="btn btn-ghost" id="intro-replay" type="button" hidden>Replay</button>
-      <a class="text-link" href="intro.html">Open standalone ↗</a>
-      <span class="intro-status" id="intro-status" role="status"></span>
-    </div>
-  </div>
-</section>
-<section id="why">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="kicker">Why San</span>
-      <h2 class="section-title">Less framework. More room to work.</h2>
-      <p class="section-sub">Lightweight by design, adaptable to your workflow. The essentials for capable agents, without prescribing how you use them.</p>
-    </div>
-    <div class="trigram">
-      <article class="stroke">
-        <div class="rail"><span class="glyph">01</span><span class="name">Lightweight</span></div>
-        <div class="body"><h3>Small footprint. Fast start.</h3><p>One native Go binary, no Node.js or Python runtime. A ~12 MB download and ~2.3k tokens of harness context leave more resources for your task.</p><p class="more"><a href="#benchmark">See measurements and versions →</a></p></div>
-      </article>
-      <article class="stroke">
-        <div class="rail"><span class="glyph">02</span><span class="name">Your harness</span></div>
-        <div class="body"><h3>Your model. Your way of working.</h3><p>A model-agnostic runtime with configurable system prompts, personas, skills, and tools. Shape agent behavior without adopting someone else's workflow.</p><p class="more"><a href="https://github.com/genai-io/san/blob/main/docs/concepts/context-management.md#request-layout">Explore the model request layout →</a></p></div>
-      </article>
-      <article class="stroke">
-        <div class="rail"><span class="glyph">03</span><span class="name">Collaboration</span></div>
-        <div class="body"><h3>One task. More than one agent.</h3><p>Delegate to subagents, exchange messages across sessions, and assemble dynamic workflows. Split the work without losing the thread.</p><div class="keys"><span>/group</span></div></div>
-      </article>
-      <article class="stroke">
-        <div class="rail"><span class="glyph">04</span><span class="name">Control &amp; inspection</span></div>
-        <div class="body"><h3>Decide what runs. See what happened.</h3><p>Configure execution permissions and inspect model context and tool calls. Set the agent's scope, then review the run rather than guessing.</p><div class="keys"><span>Shift+Tab</span><span>san inspector</span></div></div>
-      </article>
-    </div>
-    <p class="more"><a href="https://github.com/genai-io/san/blob/main/docs/features.md">All features</a> · <a href="https://github.com/genai-io/san/blob/main/docs/concepts/architecture.md">Architecture</a></p>
-  </div>
-</section>
-<section id="benchmark" class="band">
-  <div class="wrap">
-    <div class="section-head"><span class="kicker">Benchmark</span><h2 class="section-title">A smaller runtime, measured.</h2><p class="section-sub">Against Claude Code on Apple Silicon, with the same model (<code>claude-sonnet-4-6</code>) and tasks. Results are specific to the versions below.</p></div>
-    <div class="bench-wrap" tabindex="0" role="region" aria-label="Benchmark comparison">
-      <table>
-        <thead><tr><th scope="col">Metric</th><th scope="col">San</th><th scope="col">Claude Code</th><th scope="col">Comparison</th></tr></thead>
-        <tbody>
-          <tr><td>Download size</td><td>12 MB</td><td>63 MB + Node 112 MB</td><td class="adv">5× smaller¹</td></tr>
-          <tr><td>Disk footprint</td><td>38 MB</td><td>175 MB</td><td class="adv">4.6× smaller</td></tr>
-          <tr><td>Startup time (<code>version</code>)</td><td>~0.01s</td><td>~0.20s</td><td class="adv">20× faster</td></tr>
-          <tr><td>Startup memory</td><td>~32 MB</td><td>~189 MB</td><td class="adv">5.8× less</td></tr>
-          <tr><td>Simple task</td><td>~2.4s / 39 MB</td><td>~10.4s / 286 MB</td><td class="adv">4.3× faster</td></tr>
-          <tr><td>Tool-use task</td><td>~3.3s / 39 MB</td><td>~26.0s / 285 MB</td><td class="adv">7.9× faster</td></tr>
-          <tr><td>Harness context²</td><td>~2.3k tokens</td><td>~20.9k tokens</td><td class="adv">~9× leaner</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="bench-note">Task figures are wall time / peak RSS in print mode; network and API latency vary. Startup measures the <code>version</code> command, not time to an interactive prompt. ¹ Download comparison excludes the additional Node runtime. ² Harness context is system prompt + tool schemas on an empty first turn, measured separately on San v1.22.0 vs Claude Code v2.1.220. All other rows are from the San v1.13.2 / Claude Code v2.1.112 run. <a href="https://github.com/genai-io/san/blob/main/docs/operations/benchmark.md">Method and reproduction →</a></p>
-  </div>
-</section>
-<section id="community">
-  <div class="wrap">
-    <div class="section-head"><span class="kicker">Community</span><h2 class="section-title">Build with us.</h2><p class="section-sub">Share workflows, ask questions, and help shape San.</p></div>
-    <div class="community-row">
-      <div class="community-card"><h3>WeChat</h3><p class="community-copy">关注公众号「极客外传」· 回复 san 或 三 入群</p></div>
-      <div class="community-card"><h3>Slack</h3><p class="community-copy"><a href="https://join.slack.com/t/sanaico/shared_invite/zt-3zvfr8v6f-dchFpvpufY7fKA7tG7lhIg">Join the conversation →</a></p></div>
-    </div>
-  </div>
-</section>
-</main>
-<footer><div class="wrap"><span>© <span id="year">2026</span> San · Apache 2.0</span><span><a href="https://github.com/genai-io/san">GitHub</a> · <a href="docs.html">Docs</a> · <a href="https://github.com/genai-io/san/blob/main/CONTRIBUTING.md">Contributing</a></span></div></footer>
-</body>
-</html>
+#!/bin/sh
+# Omnia Build installer for macOS and Linux.
+#
+# Hosted installer:
+#   curl -fsSL https://genai-io.github.io/san/install.sh | sh
+#
+# Local/script use:
+#   sh install.sh [install|upgrade|uninstall] [options]
+set -eu
+
+REPO="${OMNIA_REPO:-genai-io/san}"
+INSTALL_DIR="${OMNIA_INSTALL_DIR:-$HOME/.local/bin}"
+REQUESTED_VERSION="${OMNIA_VERSION:-}"
+BINARY_PATH="${OMNIA_BINARY:-}"
+DOWNLOAD_BASE="${OMNIA_DOWNLOAD_BASE:-}"
+MODIFY_PATH=1
+COMMAND="install"
+
+info() { printf '%s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+    printf '%s\n' \
+        "Omnia Build installer" \
+        "" \
+        "Usage: install.sh [command] [options]" \
+        "" \
+        "Commands:" \
+        "  install      Install or upgrade Omnia Build (default)" \
+        "  upgrade      Install or upgrade Omnia Build" \
+        "  uninstall    Remove omnia and the san compatibility wrapper" \
+        "" \
+        "Options:" \
+        "  -v, --version VERSION   Install a specific release (for example v1.25.10)" \
+        "  -d, --dir PATH          Install directory (default: \$HOME/.local/bin)" \
+        "      --repo OWNER/NAME   GitHub repository (default: genai-io/san)" \
+        "  -b, --binary PATH       Install a local omnia binary instead of downloading" \
+        "      --no-modify-path    Do not add the install directory to shell config" \
+        "  -h, --help              Show this help" \
+        "" \
+        "Environment:" \
+        "  OMNIA_VERSION, OMNIA_INSTALL_DIR, OMNIA_REPO, OMNIA_BINARY, OMNIA_DOWNLOAD_BASE"
+}
+
+parse_args() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            install|upgrade)
+                COMMAND="install"
+                shift
+                ;;
+            uninstall|remove)
+                COMMAND="uninstall"
+                shift
+                ;;
+            -h|--help|help)
+                usage
+                exit 0
+                ;;
+            -v|--version)
+                [ $# -ge 2 ] || die "--version requires a value"
+                REQUESTED_VERSION="$2"
+                shift 2
+                ;;
+            --version=*)
+                REQUESTED_VERSION="${1#*=}"
+                shift
+                ;;
+            -d|--dir)
+                [ $# -ge 2 ] || die "--dir requires a value"
+                INSTALL_DIR="$2"
+                shift 2
+                ;;
+            --dir=*)
+                INSTALL_DIR="${1#*=}"
+                shift
+                ;;
+            --repo)
+                [ $# -ge 2 ] || die "--repo requires a value"
+                REPO="$2"
+                shift 2
+                ;;
+            --repo=*)
+                REPO="${1#*=}"
+                shift
+                ;;
+            -b|--binary)
+                [ $# -ge 2 ] || die "--binary requires a value"
+                BINARY_PATH="$2"
+                shift 2
+                ;;
+            --binary=*)
+                BINARY_PATH="${1#*=}"
+                shift
+                ;;
+            --no-modify-path)
+                MODIFY_PATH=0
+                shift
+                ;;
+            --)
+                shift
+                ;;
+            *)
+                die "unknown option: $1 (use --help for usage)"
+                ;;
+        esac
+    done
+    [ -n "$INSTALL_DIR" ] || die "install directory is empty"
+}
+
+detect_platform() {
+    raw_os=$(uname -s 2>/dev/null || printf 'unknown')
+    case "$raw_os" in
+        Darwin) OS="darwin" ;;
+        Linux) OS="linux" ;;
+        *) die "unsupported operating system: $raw_os (macOS and Linux only; on Windows use install.ps1)" ;;
+    esac
+
+    raw_arch=$(uname -m 2>/dev/null || printf 'unknown')
+    case "$raw_arch" in
+        x86_64|amd64) ARCH="amd64" ;;
+        arm64|aarch64) ARCH="arm64" ;;
+        *) die "unsupported architecture: $raw_arch" ;;
+    esac
+}
+
+require_tools() {
+    command -v curl >/dev/null 2>&1 || die "curl is required"
+    command -v tar >/dev/null 2>&1 || die "tar is required"
+}
+
+normalize_version() {
+    printf '%s' "$1" | sed 's/^v//'
+}
+
+get_latest_version() {
+    latest_url="https://github.com/${REPO}/releases/latest"
+    location=$(curl -fsSI "$latest_url" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "location:" { print $2; exit }' || true)
+    if [ -z "$location" ]; then
+        location=$(curl -fsSL -o /dev/null -w '%{url_effective}' "$latest_url" 2>/dev/null || true)
+    fi
+    version=$(printf '%s' "$location" | sed -n 's#.*/tag/v\([^/]*\).*#\1#p')
+    if [ -z "$version" ]; then
+        die "could not determine the latest release from https://github.com/${REPO}/releases/latest"
+    fi
+    printf '%s' "$version"
+}
+
+download_url_for() {
+    asset_name="$1"
+    version="$2"
+    if [ -n "$DOWNLOAD_BASE" ]; then
+        printf '%s/%s' "${DOWNLOAD_BASE%/}" "$asset_name"
+        return
+    fi
+    printf 'https://github.com/%s/releases/download/v%s/%s' "$REPO" "$version" "$asset_name"
+}
+
+download_asset() {
+    version="$1"
+    destination="$2"
+    for prefix in omnia san; do
+        asset_name="${prefix}_${OS}_${ARCH}.tar.gz"
+        url=$(download_url_for "$asset_name" "$version")
+        if curl -fsSL --retry 2 --connect-timeout 20 "$url" -o "$destination" 2>/dev/null; then
+            ASSET_NAME="$asset_name"
+            return 0
+        fi
+        rm -f "$destination"
+    done
+    return 1
+}
+
+fetch_checksum() {
+    version="$1"
+    asset_name="$2"
+    destination="$3"
+    sums_url=$(download_url_for "SHA256SUMS" "$version")
+    if ! curl -fsSL --connect-timeout 20 "$sums_url" -o "$destination" 2>/dev/null; then
+        return 1
+    fi
+    awk -v name="$asset_name" '$2 == name || $2 == ("*" name) { print $1; exit }' "$destination"
+}
+
+verify_checksum() {
+    version="$1"
+    asset_name="$2"
+    archive="$3"
+    tmp_dir="$4"
+    expected=$(fetch_checksum "$version" "$asset_name" "$tmp_dir/SHA256SUMS" || true)
+    if [ -z "$expected" ]; then
+        warn "SHA256SUMS entry not available for ${asset_name}; skipping checksum verification"
+        return 0
+    fi
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual=$(sha256sum "$archive" | awk '{ print $1 }')
+    elif command -v shasum >/dev/null 2>&1; then
+        actual=$(shasum -a 256 "$archive" | awk '{ print $1 }')
+    else
+        warn "neither sha256sum nor shasum is available; skipping checksum verification"
+        return 0
+    fi
+    if [ "$actual" != "$expected" ]; then
+        die "checksum mismatch for ${asset_name}"
+    fi
+}
+
+extract_binary() {
+    archive="$1"
+    tmp_dir="$2"
+    if ! tar -xzf "$archive" -C "$tmp_dir" 2>/dev/null; then
+        die "failed to extract ${archive}"
+    fi
+    if [ -f "$tmp_dir/omnia" ]; then
+        BIN_PATH="$tmp_dir/omnia"
+    elif [ -f "$tmp_dir/san" ]; then
+        BIN_PATH="$tmp_dir/san"
+    else
+        BIN_PATH=$(find "$tmp_dir" -type f \( -name omnia -o -name san \) 2>/dev/null | head -n 1 || true)
+        [ -n "$BIN_PATH" ] || die "archive did not contain an omnia or san binary"
+    fi
+    chmod 755 "$BIN_PATH"
+}
+
+install_local_binary() {
+    src="$1"
+    [ -f "$src" ] || die "binary not found: $src"
+    [ -x "$src" ] || chmod 755 "$src" 2>/dev/null || true
+    BIN_PATH="$src"
+    VERSION="local"
+}
+
+install_binary() {
+    src="$1"
+    mkdir -p "$INSTALL_DIR" || die "failed to create ${INSTALL_DIR}"
+    tmp_target="$INSTALL_DIR/.omnia.install.$$"
+    cp "$src" "$tmp_target" || die "failed to copy binary to ${INSTALL_DIR}"
+    chmod 755 "$tmp_target" || die "failed to chmod binary"
+    mv -f "$tmp_target" "$INSTALL_DIR/omnia" || { rm -f "$tmp_target"; die "failed to install ${INSTALL_DIR}/omnia"; }
+    rm -f "$INSTALL_DIR/san"
+    if ! ln -s omnia "$INSTALL_DIR/san" 2>/dev/null; then
+        cp "$INSTALL_DIR/omnia" "$INSTALL_DIR/san"
+        chmod 755 "$INSTALL_DIR/san"
+    fi
+}
+
+shell_rc_file() {
+    shell_name=$(basename "${SHELL:-sh}")
+    case "$shell_name" in
+        zsh) printf '%s' "$HOME/.zshrc" ;;
+        bash)
+            if [ -f "$HOME/.bashrc" ]; then
+                printf '%s' "$HOME/.bashrc"
+            elif [ -f "$HOME/.bash_profile" ]; then
+                printf '%s' "$HOME/.bash_profile"
+            else
+                printf '%s' "$HOME/.bashrc"
+            fi
+            ;;
+        *)
+            if [ -f "$HOME/.profile" ]; then
+                printf '%s' "$HOME/.profile"
+            else
+                printf '%s' "$HOME/.bashrc"
+            fi
+            ;;
+    esac
+}
+
+ensure_path() {
+    case ":${PATH:-}:" in
+        *":${INSTALL_DIR}:"*) return 0 ;;
+    esac
+    if [ "$MODIFY_PATH" -eq 0 ]; then
+        warn "${INSTALL_DIR} is not on PATH"
+        warn "Add it manually: export PATH=\"${INSTALL_DIR}:\$PATH\""
+        return 0
+    fi
+    rc_file=$(shell_rc_file)
+    line="export PATH=\"${INSTALL_DIR}:\$PATH\""
+    if [ -f "$rc_file" ] && grep -F "$INSTALL_DIR" "$rc_file" >/dev/null 2>&1; then
+        return 0
+    fi
+    mkdir -p "$(dirname "$rc_file")" 2>/dev/null || true
+    printf '\n# Omnia Build\n%s\n' "$line" >> "$rc_file" 2>/dev/null || {
+        warn "${INSTALL_DIR} is not on PATH"
+        warn "Add it manually: export PATH=\"${INSTALL_DIR}:\$PATH\""
+        return 0
+    }
+    info "Added ${INSTALL_DIR} to PATH in ${rc_file}. Open a new terminal to use it."
+}
+
+do_install() {
+    if [ -n "$BINARY_PATH" ]; then
+        install_local_binary "$BINARY_PATH"
+    else
+        require_tools
+        detect_platform
+        if [ -n "$REQUESTED_VERSION" ]; then
+            VERSION=$(normalize_version "$REQUESTED_VERSION")
+        else
+            info "Fetching latest Omnia Build release..."
+            VERSION=$(get_latest_version)
+        fi
+        [ -n "$VERSION" ] || die "could not determine release version"
+
+        TMP_DIR=$(mktemp -d 2>/dev/null || mktemp -d -t omnia-install)
+        trap 'rm -rf "$TMP_DIR"' 0 1 2 15
+
+        archive="$TMP_DIR/omnia.tar.gz"
+        info "Downloading Omnia Build v${VERSION} for ${OS}/${ARCH}..."
+        if ! download_asset "$VERSION" "$archive"; then
+            die "no release archive found for ${OS}/${ARCH} in ${REPO} v${VERSION}"
+        fi
+        verify_checksum "$VERSION" "$ASSET_NAME" "$archive" "$TMP_DIR"
+        extract_binary "$archive" "$TMP_DIR"
+    fi
+
+    install_binary "$BIN_PATH"
+    ensure_path
+    info "Installed omnia and san to ${INSTALL_DIR}"
+}
+
+do_uninstall() {
+    removed=0
+    for name in omnia san; do
+        target="$INSTALL_DIR/$name"
+        if [ -e "$target" ] || [ -L "$target" ]; then
+            rm -f "$target"
+            removed=1
+            info "Removed ${target}"
+        fi
+    done
+    if [ "$removed" -eq 0 ]; then
+        warn "no Omnia Build binaries found in ${INSTALL_DIR}"
+    else
+        info "Uninstall complete. Configuration in ~/.san was left untouched."
+    fi
+}
+
+parse_args "$@"
+case "$COMMAND" in
+    install) do_install ;;
+    uninstall) do_uninstall ;;
+    *) die "unknown command: $COMMAND" ;;
+esac

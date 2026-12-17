@@ -5,7 +5,7 @@ A 5-minute path from install to first agent turn.
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/genai-io/san/main/install.sh | bash
+curl -fsSL https://genai-io.github.io/san/install.sh | sh
 ```
 
 Re-run the same command to upgrade. To uninstall, append `-s uninstall`.

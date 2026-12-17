@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/genai-io/san/releases"><img src="https://img.shields.io/github/v/release/genai-io/san?style=flat-square" alt="Release"></a>
     <a href="https://genai-io.github.io/san/"><img src="https://img.shields.io/badge/Website-0d9488?style=flat-square" alt="Website"></a>
-    <a href="https://genai-io.github.io/san/getting-started.html"><img src="https://img.shields.io/badge/Getting%20Started-0d9488?style=flat-square" alt="Getting Started"></a>
+    <a href="docs/guides/getting-started.md"><img src="https://img.shields.io/badge/Getting%20Started-0d9488?style=flat-square" alt="Getting Started"></a>
     <a href="docs/index.md"><img src="https://img.shields.io/badge/Docs-0d9488?style=flat-square" alt="Docs"></a>
     <a href="https://www.producthunt.com/products/san?launch=san"><img src="https://img.shields.io/badge/Product%20Hunt-da552f?style=flat-square&logo=producthunt&logoColor=white" alt="Product Hunt"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" alt="License"></a>
@@ -14,12 +14,12 @@
     <strong>English</strong> · <a href="README.zh.md">简体中文</a>
   </p>
   <p>
-    <a href="https://genai-io.github.io/san/intro.html?variant=readme"><picture>
+    <a href="assets/san-intro.gif"><picture>
       <source media="(prefers-color-scheme: dark)" srcset="assets/san-intro-dark.gif">
       <img src="assets/san-intro.gif" alt="San — animated intro" width="100%">
     </picture></a>
   </p>
-  <sub><a href="https://genai-io.github.io/san/intro.html?variant=readme">Open the full-quality intro ↗</a></sub>
+  <sub><a href="assets/san-intro.gif">Open the full-quality intro ↗</a></sub>
 </div>
 
 ## Why Omnia Build
@@ -41,8 +41,8 @@
 # Homebrew
 brew install genai-io/san/san
 
-# Or use the install script
-curl -fsSL https://raw.githubusercontent.com/genai-io/san/main/install.sh | bash
+# Or use the install script hosted on GitHub Pages
+curl -fsSL https://genai-io.github.io/san/install.sh | sh
 ```
 
 **Windows (PowerShell)**
@@ -58,7 +58,7 @@ irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1 | iex
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/genai-io/san/main/install.sh | bash -s uninstall
+curl -fsSL https://genai-io.github.io/san/install.sh | sh -s uninstall
 ```
 
 ```powershell

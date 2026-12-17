@@ -62,8 +62,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            bin/san_*.tar.gz
-            bin/san_*.zip
+            bin/omnia_*.tar.gz
+            bin/omnia_*.zip
             bin/SHA256SUMS
             bin/SHA256SUMS.sig
             CHANGELOG.md

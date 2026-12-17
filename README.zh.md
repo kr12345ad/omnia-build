@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/genai-io/san/releases"><img src="https://img.shields.io/github/v/release/genai-io/san?style=flat-square" alt="Release"></a>
     <a href="https://genai-io.github.io/san/"><img src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-0d9488?style=flat-square" alt="官网"></a>
-    <a href="https://genai-io.github.io/san/getting-started.html"><img src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-0d9488?style=flat-square" alt="快速开始"></a>
+    <a href="docs/guides/getting-started.md"><img src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-0d9488?style=flat-square" alt="快速开始"></a>
     <a href="docs/index.md"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-0d9488?style=flat-square" alt="文档"></a>
     <a href="https://www.producthunt.com/products/san?launch=san"><img src="https://img.shields.io/badge/Product%20Hunt-da552f?style=flat-square&logo=producthunt&logoColor=white" alt="Product Hunt"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" alt="License"></a>
@@ -14,12 +14,12 @@
     <a href="README.md">English</a> · <strong>简体中文</strong>
   </p>
   <p>
-    <a href="https://genai-io.github.io/san/intro.html?variant=readme"><picture>
+    <a href="assets/san-intro.gif"><picture>
       <source media="(prefers-color-scheme: dark)" srcset="assets/san-intro-dark.gif">
       <img src="assets/san-intro.gif" alt="San 动态简介" width="100%">
     </picture></a>
   </p>
-  <sub><a href="https://genai-io.github.io/san/intro.html?variant=readme">打开高清完整版 ↗</a></sub>
+  <sub><a href="assets/san-intro.gif">打开高清完整版 ↗</a></sub>
 </div>
 
 ## 为什么选 San
@@ -42,7 +42,7 @@
 brew install genai-io/san/san
 
 # 或使用安装脚本
-curl -fsSL https://raw.githubusercontent.com/genai-io/san/main/install.sh | bash
+curl -fsSL https://genai-io.github.io/san/install.sh | sh
 ```
 
 **Windows (PowerShell)**
@@ -58,7 +58,7 @@ irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1 | iex
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/genai-io/san/main/install.sh | bash -s uninstall
+curl -fsSL https://genai-io.github.io/san/install.sh | sh -s uninstall
 ```
 
 ```powershell
