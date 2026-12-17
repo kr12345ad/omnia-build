@@ -8,7 +8,7 @@
 #   sh install.sh [install|upgrade|uninstall] [options]
 set -eu
 
-REPO="${OMNIA_REPO:-genai-io/san}"
+REPO="${OMNIA_REPO:-kr12345ad/omnia-build}"
 INSTALL_DIR="${OMNIA_INSTALL_DIR:-$HOME/.local/bin}"
 REQUESTED_VERSION="${OMNIA_VERSION:-}"
 BINARY_PATH="${OMNIA_BINARY:-}"
@@ -69,7 +69,7 @@ usage() {
         "  Options:" \
         "    -v, --version VERSION   Install a specific release (for example v1.25.10)" \
         "    -d, --dir PATH          Install directory (default: \$HOME/.local/bin)" \
-        "        --repo OWNER/NAME   GitHub repository (default: genai-io/san)" \
+        "        --repo OWNER/NAME   GitHub repository (default: kr12345ad/omnia-build)" \
         "    -b, --binary PATH       Install a local omnia binary instead of downloading" \
         "        --no-modify-path    Do not add the install directory to shell config" \
         "    -h, --help              Show this help" \
@@ -195,15 +195,13 @@ download_url_for() {
 download_asset() {
     version="$1"
     destination="$2"
-    for prefix in omnia san; do
-        asset_name="${prefix}_${OS}_${ARCH}.tar.gz"
-        url=$(download_url_for "$asset_name" "$version")
-        if curl -fsSL --retry 2 --connect-timeout 20 "$url" -o "$destination" 2>/dev/null; then
-            ASSET_NAME="$asset_name"
-            return 0
-        fi
-        rm -f "$destination"
-    done
+    asset_name="omnia_${OS}_${ARCH}.tar.gz"
+    url=$(download_url_for "$asset_name" "$version")
+    if curl -fsSL --retry 2 --connect-timeout 20 "$url" -o "$destination" 2>/dev/null; then
+        ASSET_NAME="$asset_name"
+        return 0
+    fi
+    rm -f "$destination"
     return 1
 }
 
@@ -252,9 +250,6 @@ extract_binary() {
         BIN_PATH="$tmp_dir/omnia"
     else
         BIN_PATH=$(find "$tmp_dir" -type f -name omnia 2>/dev/null | head -n 1 || true)
-        if [ -z "$BIN_PATH" ]; then
-            BIN_PATH=$(find "$tmp_dir" -type f -name san 2>/dev/null | head -n 1 || true)
-        fi
         [ -n "$BIN_PATH" ] || die "archive did not contain an omnia binary"
     fi
     chmod 755 "$BIN_PATH"
