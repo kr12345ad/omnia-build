@@ -3,11 +3,10 @@
   <p><strong>Minimal overhead. Maximum agent.</strong></p>
   <p>Lean context, native speed, open all the way down.</p>
   <p>
-    <a href="https://github.com/genai-io/san/releases"><img src="https://img.shields.io/github/v/release/genai-io/san?style=flat-square" alt="Release"></a>
+    <a href="https://github.com/kr12345ad/omnia-build/releases"><img src="https://img.shields.io/github/v/release/kr12345ad/omnia-build?style=flat-square" alt="Release"></a>
     <a href="https://kr12345ad.github.io/"><img src="https://img.shields.io/badge/Website-0d9488?style=flat-square" alt="Website"></a>
     <a href="docs/guides/getting-started.md"><img src="https://img.shields.io/badge/Getting%20Started-0d9488?style=flat-square" alt="Getting Started"></a>
     <a href="docs/index.md"><img src="https://img.shields.io/badge/Docs-0d9488?style=flat-square" alt="Docs"></a>
-    <a href="https://www.producthunt.com/products/san?launch=san"><img src="https://img.shields.io/badge/Product%20Hunt-da552f?style=flat-square&logo=producthunt&logoColor=white" alt="Product Hunt"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" alt="License"></a>
   </p>
   <p>
@@ -35,20 +34,16 @@
 
 ## Installation
 
-**macOS / Linux** — choose one:
+**macOS / Linux**
 
 ```bash
-# Homebrew
-brew install genai-io/san/san
-
-# Or use the install script hosted on GitHub Pages
 curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kr12345ad/omnia-build/main/install.ps1 | iex
 ```
 
 <details>
@@ -63,28 +58,13 @@ curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh -s uninstal
 
 ```powershell
 # Windows (PowerShell)
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1))) uninstall
-```
-
-**Go Install (requires Go 1.26.9+)**
-
-```bash
-go install github.com/genai-io/san/cmd/omnia@latest
-```
-
-**Build from Source**
-
-```bash
-git clone https://github.com/genai-io/san.git
-cd san
-go build -o omnia ./cmd/omnia
-mkdir -p ~/.local/bin && mv omnia ~/.local/bin/
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/kr12345ad/omnia-build/main/install.ps1))) uninstall
 ```
 
 **Updates**
 
 - **Automatic:** new releases install in the background; the status line prompts you to restart.
-- **Manual:** run `omnia update`, or `brew update && brew upgrade genai-io/san/san` for Homebrew installations. The Homebrew formula syncs daily, so newly published releases may take time to appear.
+- **Manual:** run `omnia update`; it checks `kr12345ad/omnia-build` releases exclusively.
 - **Disable automatic updates:** use `/settings` › General or set `SAN_DISABLE_AUTOUPDATE=1`.
 
 </details>

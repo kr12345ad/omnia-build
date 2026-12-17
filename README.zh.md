@@ -3,11 +3,10 @@
   <p><strong>开销最小，Agent 最强。</strong></p>
   <p>上下文精简，原生性能，从里到外都开放。</p>
   <p>
-    <a href="https://github.com/genai-io/san/releases"><img src="https://img.shields.io/github/v/release/genai-io/san?style=flat-square" alt="Release"></a>
+    <a href="https://github.com/kr12345ad/omnia-build/releases"><img src="https://img.shields.io/github/v/release/kr12345ad/omnia-build?style=flat-square" alt="Release"></a>
     <a href="https://kr12345ad.github.io/"><img src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-0d9488?style=flat-square" alt="官网"></a>
     <a href="docs/guides/getting-started.md"><img src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-0d9488?style=flat-square" alt="快速开始"></a>
     <a href="docs/index.md"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-0d9488?style=flat-square" alt="文档"></a>
-    <a href="https://www.producthunt.com/products/san?launch=san"><img src="https://img.shields.io/badge/Product%20Hunt-da552f?style=flat-square&logo=producthunt&logoColor=white" alt="Product Hunt"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" alt="License"></a>
   </p>
   <p>
@@ -35,20 +34,16 @@
 
 ## 安装
 
-**macOS / Linux** — 任选一种：
+**macOS / Linux**
 
 ```bash
-# Homebrew
-brew install genai-io/san/san
-
-# 或使用安装脚本
 curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kr12345ad/omnia-build/main/install.ps1 | iex
 ```
 
 <details>
@@ -63,28 +58,13 @@ curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh -s uninstal
 
 ```powershell
 # Windows (PowerShell)
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1))) uninstall
-```
-
-**通过 Go Install（需要 Go 1.26.9+）**
-
-```bash
-go install github.com/genai-io/san/cmd/san@latest
-```
-
-**从源码构建**
-
-```bash
-git clone https://github.com/genai-io/san.git
-cd san
-go build -o san ./cmd/san
-mkdir -p ~/.local/bin && mv san ~/.local/bin/
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/kr12345ad/omnia-build/main/install.ps1))) uninstall
 ```
 
 **更新**
 
 - **自动更新：** 后台安装新版本，状态栏提示重启。
-- **手动更新：** 运行 `san update`；Homebrew 安装使用 `brew update && brew upgrade genai-io/san/san`。Homebrew 配方每天同步，新版本发布后可能稍有延迟。
+- **手动更新：** 运行 `omnia update`；它只检查 `kr12345ad/omnia-build` 的发布版本。
 - **关闭自动更新：** 在 `/settings` › General 中设置，或设置 `SAN_DISABLE_AUTOUPDATE=1`。
 
 </details>
