@@ -69,7 +69,7 @@ toolchain can't follow:
 
 ```bash
 # On a 64-bit Raspberry Pi OS / arm64 Linux box:
-curl -fsSL https://genai-io.github.io/san/install.sh | sh
+curl -fsSL https://kr12345ad.github.io/install.sh | sh
 san --version
 ```
 

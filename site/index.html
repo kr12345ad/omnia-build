@@ -2,7 +2,7 @@
 # Omnia Build installer for macOS and Linux.
 #
 # Hosted installer:
-#   curl -fsSL https://genai-io.github.io/san/install.sh | sh
+#   curl -fsSL https://kr12345ad.github.io/install.sh | sh
 #
 # Local/script use:
 #   sh install.sh [install|upgrade|uninstall] [options]

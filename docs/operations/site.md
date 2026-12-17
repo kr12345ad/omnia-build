@@ -4,8 +4,8 @@ The GitHub Pages site is only the Omnia Build installer. `site/index.html` and
 `site/install.sh` are copies of the repository root `install.sh`, so both
 
 ```bash
-curl -fsSL https://genai-io.github.io/san/ | sh
-curl -fsSL https://genai-io.github.io/san/install.sh | sh
+curl -fsSL https://kr12345ad.github.io/ | sh
+curl -fsSL https://kr12345ad.github.io/install.sh | sh
 ```
 
 serve and execute the same POSIX shell installer. There are no marketing pages
