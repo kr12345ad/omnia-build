@@ -14,9 +14,9 @@ make release-push VERSION=vX.Y.Z
 ## Signing
 
 `make release` writes `bin/SHA256SUMS` next to the archives. The release
-workflow signs it with the ed25519 key in the `SAN_RELEASE_SIGNING_KEY`
+workflow signs it with the ed25519 key in the `OMNIA_RELEASE_SIGNING_KEY`
 repository secret and publishes `SHA256SUMS` and `SHA256SUMS.sig` with the
-release. `san update` and the background auto-update refuse an archive unless
+release. `omnia update` and the background auto-update refuse an archive unless
 the signature verifies against the public key built into the binary
 (`releasePublicKeyBase64` in `internal/upgrade/verify.go`) and the archive
 hashes to the listed sum.
@@ -29,8 +29,8 @@ install.
 One-time setup, or rotation:
 
 ```bash
-go run ./devtools/releasekey gen ~/san-release.key   # prints the public key
-gh secret set SAN_RELEASE_SIGNING_KEY --repo genai-io/san < ~/san-release.key
+go run ./devtools/releasekey gen ~/omnia-release.key   # prints the public key
+gh secret set OMNIA_RELEASE_SIGNING_KEY --repo kr12345ad/omnia-build < ~/omnia-release.key
 ```
 
 Then paste the printed public key into `releasePublicKeyBase64` and merge

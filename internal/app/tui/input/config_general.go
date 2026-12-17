@@ -30,7 +30,7 @@ type autoUpdateOption struct {
 
 var autoUpdateOptions = []autoUpdateOption{
 	{label: "On", desc: "Install new releases in the background; they run on next launch", on: true},
-	{label: "Off", desc: "Stay on this version; run san update to upgrade by hand", on: false},
+	{label: "Off", desc: "Stay on this version; run omnia update to upgrade by hand", on: false},
 }
 
 type generalPanel struct {

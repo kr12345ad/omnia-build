@@ -20,7 +20,7 @@ func runUpdate(ctx context.Context) error {
 	}
 	fmt.Printf("Latest version:  v%s\n", latest)
 
-	// Equality, not Newer: an explicit `san update` from a dev build or a
+	// Equality, not Newer: an explicit `omnia update` from a dev build or a
 	// newer local release is the user's call — both versions are on screen
 	// and the confirm below asks.
 	if latest == current {

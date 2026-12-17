@@ -33,11 +33,11 @@ jobs:
       - name: Build binaries
         run: make release
 
-      # sign also checks the signature against the key built into san, so a
+      # sign also checks the signature against the key built into Omnia Build, so a
       # secret that does not match the code fails here instead of shipping.
       - name: Sign checksums
         env:
-          SAN_RELEASE_SIGNING_KEY: ${{ secrets.SAN_RELEASE_SIGNING_KEY }}
+          OMNIA_RELEASE_SIGNING_KEY: ${{ secrets.OMNIA_RELEASE_SIGNING_KEY }}
         run: go run ./devtools/releasekey sign bin/SHA256SUMS
 
       - name: Extract release notes

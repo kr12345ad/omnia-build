@@ -291,7 +291,7 @@ Examples:
   omnia -c                     Resume previous session
   omnia version                Show version
 
-For more information, visit: https://github.com/genai-io/san
+For more information, visit: https://github.com/kr12345ad/omnia-build
 `
 	fmt.Println(help)
 }

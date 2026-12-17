@@ -93,7 +93,7 @@ Configuration and supporting capabilities:
 | `internal/lsp` | `feature` | Language Server Protocol stdio client and warm per-root manager: diagnostics, definition, references, hover, symbols, and auto-diagnostics for written code. |
 | `internal/autopilot/judge` | `feature` | Shared [Autopilot policy and context](../guides/autopilot.md#how-decisions-work); tool-free review of permissions, shell prompts and agent questions. |
 | `internal/image` | `feature` | Image handling + `core.Image` adapter; provisional — see note in `../operations/dependency-rules.md`. |
-| `internal/upgrade` | `feature` | Replaces the running binary with a newer GitHub release by download-beside-and-rename; shared by `san update` and the TUI's background check. |
+| `internal/upgrade` | `feature` | Replaces the running binary with a newer GitHub release by download-beside-and-rename; shared by `omnia update` and the TUI's background check. |
 
 ## Infrastructure Helpers
 

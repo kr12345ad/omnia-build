@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const sumsFixture = "aaaa  san_darwin_arm64.tar.gz\nbbbb  san_linux_amd64.tar.gz\n"
+const sumsFixture = "aaaa  omnia_darwin_arm64.tar.gz\nbbbb  omnia_linux_amd64.tar.gz\n"
 
 func keypair(t *testing.T) (ed25519.PublicKey, ed25519.PrivateKey) {
 	t.Helper()
@@ -27,7 +27,7 @@ func TestVerifyChecksums(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyChecksums() error: %v", err)
 	}
-	if got["san_darwin_arm64.tar.gz"] != "aaaa" || got["san_linux_amd64.tar.gz"] != "bbbb" {
+	if got["omnia_darwin_arm64.tar.gz"] != "aaaa" || got["omnia_linux_amd64.tar.gz"] != "bbbb" {
 		t.Errorf("checksums = %v", got)
 	}
 }
@@ -42,7 +42,7 @@ func TestVerifyChecksumsRefuses(t *testing.T) {
 		sums string
 		sig  []byte
 	}{
-		"tampered sums":   {pub, sumsFixture + "cccc  san_evil.tar.gz\n", good},
+		"tampered sums":   {pub, sumsFixture + "cccc  omnia_evil.tar.gz\n", good},
 		"foreign key":     {pub, sumsFixture, Sign(otherPriv, []byte(sumsFixture))},
 		"garbage sig":     {pub, sumsFixture, []byte("not base64!")},
 		"truncated sig":   {pub, sumsFixture, good[:20]},
@@ -83,7 +83,7 @@ func TestFetchChecksums(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetchChecksums() error: %v", err)
 	}
-	if got["san_linux_amd64.tar.gz"] != "bbbb" {
+	if got["omnia_linux_amd64.tar.gz"] != "bbbb" {
 		t.Errorf("checksums = %v", got)
 	}
 }

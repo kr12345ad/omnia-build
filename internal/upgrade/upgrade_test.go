@@ -12,9 +12,25 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestReleaseEndpointsPointToOmniaBuild(t *testing.T) {
+	for name, got := range map[string]string{
+		"latestURL":   latestURL,
+		"downloadURL": downloadURL,
+		"tagPrefix":   tagPrefix,
+	} {
+		if !strings.Contains(got, "github.com/kr12345ad/omnia-build/releases/") {
+			t.Errorf("%s = %q, want kr12345ad/omnia-build releases", name, got)
+		}
+		if strings.Contains(got, "genai-io") {
+			t.Errorf("%s = %q, must not point to upstream SAN", name, got)
+		}
+	}
+}
 
 func TestNewer(t *testing.T) {
 	tests := []struct {
@@ -62,7 +78,7 @@ func TestLatest(t *testing.T) {
 		if r.Method != http.MethodHead {
 			t.Errorf("unexpected method: %s", r.Method)
 		}
-		w.Header().Set("Location", "https://github.com/genai-io/san/releases/tag/v1.21.0")
+		w.Header().Set("Location", "https://github.com/kr12345ad/omnia-build/releases/tag/v1.21.0")
 		w.WriteHeader(http.StatusFound)
 	})
 	got, err := Latest(context.Background())
@@ -94,13 +110,13 @@ func TestLatestRejectsBadResponses(t *testing.T) {
 }
 
 func TestDownloadReportsProgress(t *testing.T) {
-	content := []byte("hello san binary content")
+	content := []byte("hello omnia binary content")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write(content)
 	}))
 	defer srv.Close()
 
-	dest := filepath.Join(t.TempDir(), "san.tar.gz")
+	dest := filepath.Join(t.TempDir(), "omnia.tar.gz")
 	var written, total int64
 	sum, err := download(context.Background(), srv.URL, dest, func(w, tot int64) { written, total = w, tot })
 	if err != nil {
@@ -150,8 +166,8 @@ func tarGz(t *testing.T, name string, content []byte) string {
 
 func TestExtractTarGz(t *testing.T) {
 	content := []byte("#!/bin/bash\necho hello")
-	dest := filepath.Join(t.TempDir(), "san")
-	if err := extractTarGz(tarGz(t, "san", content), "san", dest); err != nil {
+	dest := filepath.Join(t.TempDir(), "omnia")
+	if err := extractTarGz(tarGz(t, "omnia", content), "omnia", dest); err != nil {
 		t.Fatalf("extractTarGz() error: %v", err)
 	}
 	data, err := os.ReadFile(dest)
@@ -169,14 +185,14 @@ func TestExtractTarGz(t *testing.T) {
 func TestExtractTarGzRejectsInvalidArchive(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "invalid.tar.gz")
 	os.WriteFile(path, []byte("not-a-tar-gz"), 0o644)
-	if err := extractTarGz(path, "san", filepath.Join(t.TempDir(), "san")); err == nil {
+	if err := extractTarGz(path, "omnia", filepath.Join(t.TempDir(), "omnia")); err == nil {
 		t.Fatal("expected error for invalid archive, got nil")
 	}
 }
 
 func TestExtractTarGzRequiresTheNamedEntry(t *testing.T) {
-	dest := filepath.Join(t.TempDir(), "san")
-	if err := extractTarGz(tarGz(t, "../escaped", []byte("evil")), "san", dest); err == nil {
+	dest := filepath.Join(t.TempDir(), "omnia")
+	if err := extractTarGz(tarGz(t, "../escaped", []byte("evil")), "omnia", dest); err == nil {
 		t.Fatal("expected error when the archive lacks the binary, got nil")
 	}
 	if _, err := os.Stat(dest); err == nil {
@@ -188,7 +204,7 @@ func TestExtractZip(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	content := []byte("windows binary from zip")
-	fw, err := zw.Create("san.exe")
+	fw, err := zw.Create("omnia.exe")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,11 +212,11 @@ func TestExtractZip(t *testing.T) {
 	zw.Close()
 
 	dir := t.TempDir()
-	zipPath := filepath.Join(dir, "san_windows_amd64.zip")
+	zipPath := filepath.Join(dir, "omnia_windows_amd64.zip")
 	os.WriteFile(zipPath, buf.Bytes(), 0o644)
 
-	dest := filepath.Join(dir, "san.exe")
-	if err := extractZip(zipPath, "san.exe", dest); err != nil {
+	dest := filepath.Join(dir, "omnia.exe")
+	if err := extractZip(zipPath, "omnia.exe", dest); err != nil {
 		t.Fatalf("extractZip() error: %v", err)
 	}
 	data, _ := os.ReadFile(dest)
@@ -215,16 +231,16 @@ func TestExtractZip(t *testing.T) {
 func TestExtractZipRejectsInvalidArchive(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "invalid.zip")
 	os.WriteFile(path, []byte("not-a-zip"), 0o644)
-	if err := extractZip(path, "san.exe", filepath.Join(t.TempDir(), "san.exe")); err == nil {
+	if err := extractZip(path, "omnia.exe", filepath.Join(t.TempDir(), "omnia.exe")); err == nil {
 		t.Fatal("expected error for invalid zip, got nil")
 	}
 }
 
 func TestSwapReplacesInPlaceAndLeavesTheOldBinaryOnFailure(t *testing.T) {
 	dir := t.TempDir()
-	exe := filepath.Join(dir, "san")
+	exe := filepath.Join(dir, "omnia")
 	os.WriteFile(exe, []byte("old"), 0o755)
-	newBin := filepath.Join(dir, "san-new")
+	newBin := filepath.Join(dir, "omnia-new")
 	os.WriteFile(newBin, []byte("new"), 0o755)
 
 	if err := swap(exe, newBin); err != nil {

@@ -2,9 +2,9 @@
 // internal/upgrade verifies releases against.
 //
 //	go run ./devtools/releasekey gen <keyfile>   write a new private key to keyfile (mode 0600) and print its public key
-//	go run ./devtools/releasekey sign <file>     write <file>.sig, signed with $SAN_RELEASE_SIGNING_KEY
+//	go run ./devtools/releasekey sign <file>     write <file>.sig, signed with $OMNIA_RELEASE_SIGNING_KEY
 //
-// sign refuses a signature the key built into san would not accept, so a
+// sign refuses a signature the key built into Omnia Build would not accept, so a
 // secret that does not match the code fails the release instead of shipping
 // one no client will install. Setup and rotation: docs/operations/release.md.
 package main
@@ -52,9 +52,9 @@ func gen(keyfile string) error {
 }
 
 func signFile(path string) error {
-	priv, err := base64.StdEncoding.DecodeString(os.Getenv("SAN_RELEASE_SIGNING_KEY"))
+	priv, err := base64.StdEncoding.DecodeString(os.Getenv("OMNIA_RELEASE_SIGNING_KEY"))
 	if err != nil || len(priv) != ed25519.PrivateKeySize {
-		return fmt.Errorf("SAN_RELEASE_SIGNING_KEY is not a base64 ed25519 private key")
+		return fmt.Errorf("OMNIA_RELEASE_SIGNING_KEY is not a base64 ed25519 private key")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

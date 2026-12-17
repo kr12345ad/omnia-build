@@ -1,9 +1,9 @@
-// Package upgrade replaces the running san binary with a newer GitHub
+// Package upgrade replaces the running Omnia Build binary with a newer GitHub
 // release. The running process is never touched: the new binary is downloaded
 // beside the old one and swapped in by rename, so a session keeps running on
 // the version it started with and the next launch picks up the new one.
 //
-// Two callers share it: `san update` (interactive, with a progress bar, works
+// Two callers share it: `omnia update` (interactive, with a progress bar, works
 // wherever the binary lives) and the TUI's background check at startup
 // (silent, only for a binary in InstallDir, reports through the status line).
 package upgrade
@@ -31,15 +31,15 @@ import (
 // Location header without touching the rate-limited API. downloadURL takes
 // the version and an asset name.
 var (
-	latestURL   = "https://github.com/genai-io/san/releases/latest"
-	downloadURL = "https://github.com/genai-io/san/releases/download/v%s/%s"
+	latestURL   = "https://github.com/kr12345ad/omnia-build/releases/latest"
+	downloadURL = "https://github.com/kr12345ad/omnia-build/releases/download/v%s/%s"
 )
 
 const (
-	tagPrefix = "https://github.com/genai-io/san/releases/tag/v"
+	tagPrefix = "https://github.com/kr12345ad/omnia-build/releases/tag/v"
 
 	backupSuffix = ".bak"
-	tempPrefix   = ".san-update-"
+	tempPrefix   = ".omnia-update-"
 	// staleAfter is how old an abandoned download directory must be before
 	// Cleanup removes it: a session that quits mid-download leaves one behind,
 	// while a download in progress in another session must be left alone.
@@ -48,11 +48,11 @@ const (
 
 // InstallDir is where install.sh / install.ps1 put the binary. It is the one
 // location the background updater replaces: a binary anywhere else belongs to
-// whatever put it there (Homebrew, `go install`, a package manager, a dev
-// build), and only an explicit `san update` touches those.
+// whatever put it there (a package manager, a dev build), and only an explicit
+// `omnia update` touches those.
 func InstallDir() string {
 	if runtime.GOOS == "windows" {
-		return filepath.Join(os.Getenv("LOCALAPPDATA"), "san", "bin")
+		return filepath.Join(os.Getenv("LOCALAPPDATA"), "omnia", "bin")
 	}
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".local", "bin")
@@ -138,7 +138,7 @@ func parseVersion(v string) ([3]int, bool) {
 // Install downloads release version and swaps it in for the running binary.
 // progress, when non-nil, is called as download bytes arrive.
 //
-// Two installs racing (a background check in one session, `san update` in
+// Two installs racing (a background check in one session, `omnia update` in
 // another) converge on the same binary: the second rename of the old file
 // fails once the first has moved it, and a later full pass just re-installs
 // the version already in place. Each pass uses its own temp dir, so no lock
@@ -149,11 +149,11 @@ func Install(ctx context.Context, version string, progress func(written, total i
 		return err
 	}
 
-	archiveExt, binName := ".tar.gz", "san"
+	archiveExt, binName := ".tar.gz", "omnia"
 	if runtime.GOOS == "windows" {
-		archiveExt, binName = ".zip", "san.exe"
+		archiveExt, binName = ".zip", "omnia.exe"
 	}
-	assetName := fmt.Sprintf("san_%s_%s%s", runtime.GOOS, runtime.GOARCH, archiveExt)
+	assetName := fmt.Sprintf("omnia_%s_%s%s", runtime.GOOS, runtime.GOARCH, archiveExt)
 
 	// Download and extract beside the binary so the final rename stays on one
 	// filesystem. This also fails fast, before any network traffic, when the

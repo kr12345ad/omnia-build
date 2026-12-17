@@ -4,7 +4,7 @@ layer: feature
 
 # upgrade
 
-Replaces the running `san` binary with a newer GitHub release. The running
+Replaces the running `omnia` binary with a newer GitHub release. The running
 process is never touched: the release is downloaded and extracted beside the
 binary, then swapped in by rename, so the session keeps the version it started
 with and the next launch runs the new one.
@@ -24,20 +24,20 @@ func VerifyChecksums(pub ed25519.PublicKey, sums, sig []byte) (map[string]string
 func Cleanup()
 ```
 
-- `san update` calls it interactively, wherever the binary lives. The TUI
+- `omnia update` calls it interactively, wherever the binary lives. The TUI
   calls it once per launch on a background goroutine — the startup path pays
   nothing — and only when `Managed()` says the binary is in `InstallDir()`
-  (`~/.local/bin`, or `%LOCALAPPDATA%\san\bin` on Windows), so a Homebrew,
+  (`~/.local/bin`, or `%LOCALAPPDATA%\omnia\bin` on Windows), so a Homebrew,
   `go install`, package-manager, or dev-build binary is never replaced behind
   its owner's back. Success shows `vX.Y.Z installed · Restart to update` right-aligned
   above the input, sharing the task-status row without displacing it. A failed
-  install warns at exit with `san update`; an offline check is silent. The session
+  install warns at exit with `omnia update`; an offline check is silent. The session
   itself is never touched. `SAN_DISABLE_AUTOUPDATE=1` turns the check off;
-  `san update` still works.
+  `omnia update` still works.
 - `Newer` only accepts plain `X.Y.Z`, so a dev build (`git describe` suffix,
   bare hash) is never replaced and a release never downgrades; `IsRelease`
   lets the caller skip the network for one. `Install` extracts only the
-  archive entry named `san`/`san.exe`, beside the binary, and fails before any
+  archive entry named `omnia`/`omnia.exe`, beside the binary, and fails before any
   network traffic when that directory is not writable.
 - Nothing is installed that the project did not publish: `Install` first
   fetches the release's `SHA256SUMS` and `SHA256SUMS.sig`, verifies the
