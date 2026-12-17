@@ -10,18 +10,13 @@ curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh
 
 Re-run the same command to upgrade. To uninstall, append `-s uninstall`.
 
-Alternatives:
+From source:
 
 ```bash
-# via Homebrew
-brew tap genai-io/san && brew install san
-
-# via Go toolchain
-go install github.com/genai-io/san/cmd/san@latest
-
-# from source
-git clone https://github.com/genai-io/san.git
-cd san && go build -o san ./cmd/san
+git clone https://github.com/kr12345ad/omnia-build.git
+cd omnia-build
+go build -o omnia ./cmd/omnia
+mkdir -p ~/.local/bin && mv omnia ~/.local/bin/
 ```
 
 The binary is a single ~12 MB Go executable; no Node, no runtime.
@@ -29,10 +24,10 @@ The binary is a single ~12 MB Go executable; no Node, no runtime.
 ## First Run
 
 ```bash
-san
+omnia
 ```
 
-On first launch, San drops into the TUI. Type `/models` to connect a
+On first launch, Omnia Build drops into the TUI. Type `/models` to connect a
 provider — you will be asked for an API key (or routed through Vertex AI
 for Anthropic). Supported providers and the env var each one reads:
 
@@ -63,7 +58,7 @@ requires trusting the workspace and restarting San.
 
 Two providers take a subscription instead of a key: **ChatGPT Subscription**
 (OpenAI) and **Copilot Subscription** (GitHub Copilot). Pick either in
-`/models` and San opens the browser to sign in — Copilot shows an
+`/models` and Omnia Build opens the browser to sign in — Copilot shows an
 eight-character code to type on the GitHub page it opens.
 
 ## First Turn
@@ -74,7 +69,7 @@ Type a prompt and press `Enter`:
 > explain what this repo does
 ```
 
-San reads your project, plans, and acts. Tool calls (file reads,
+Omnia Build reads your project, plans, and acts. Tool calls (file reads,
 edits, bash) trigger a permission prompt by default — press `Y` to
 approve once, `A` to approve-all for this session.
 
@@ -92,14 +87,14 @@ approve once, `A` to approve-all for this session.
 | List commands, skills and keys | `/help` |
 | Switch model | `/models` |
 | Switch persona | `/persona` |
-| Save / resume session | `san --continue`, `san --resume` |
+| Save / resume session | `omnia --continue`, `omnia --resume` |
 
 ## One-Shot and Piped Modes
 
 ```bash
-san "explain this function"          # one-shot, prints answer and exits
-cat main.go | san "review"           # piped input
-san --continue                       # resume the last session
+omnia "explain this function"        # one-shot, prints answer and exits
+cat main.go | omnia "review"         # piped input
+omnia --continue                     # resume the last session
 ```
 
 ## Where Configuration Lives

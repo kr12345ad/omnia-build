@@ -30,7 +30,7 @@
 
 [Features](docs/features.md) · [Architecture](docs/concepts/architecture.md)
 
-<sub>*Omnia Build is the open-source coding-agent fork built on San's runtime. San's three-step loop (reason → act → observe) stays underneath; the product, recipes, providers, and efficiency engines are Omnia Build. The command is `omnia`; a `san` compatibility wrapper remains for existing scripts.*</sub>
+<sub>*Omnia Build is the open-source coding-agent fork built on San's runtime. San's three-step loop (reason → act → observe) stays underneath; the product, recipes, providers, and efficiency engines are Omnia Build. The command is `omnia`.*</sub>
 
 ## Installation
 
