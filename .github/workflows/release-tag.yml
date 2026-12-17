@@ -50,7 +50,7 @@ jobs:
           fi
           # Already tagged — a human pushed it first, so release.yml ran
           # via the push event. Skip rather than publish a duplicate.
-          if gh api "repos/genai-io/san/git/ref/tags/$TAG" --jq .ref >/dev/null 2>&1; then
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/$TAG" --jq .ref >/dev/null 2>&1; then
             echo "::notice:: tag $TAG already exists — skipping"
             exit 0
           fi
