@@ -19,10 +19,11 @@ workflow copies the root `install.sh` over `site/index.html` and
 `site/install.sh`, so the hosted page can never drift from the tested script.
 
 The installer detects macOS/Linux and amd64/arm64, downloads the matching
-`omnia_<os>_<arch>.tar.gz` release archive (falling back to legacy
-`san_<os>_<arch>.tar.gz` assets), verifies `SHA256SUMS` when available, installs only `omnia` into `~/.local/bin` (it does not install a `san` alias), and supports
-`install`, `upgrade`, `uninstall`, `--version`, `--dir`, `--repo`, `--binary`,
-and `--no-modify-path`.
+`omnia_<os>_<arch>.tar.gz` release archive from `kr12345ad/omnia-build`,
+verifies `SHA256SUMS` when available, installs only `omnia` into
+`~/.local/bin` (it does not install a `san` alias), and supports `install`,
+`upgrade`, `uninstall`, `--version`, `--dir`, `--repo`, `--binary`, and
+`--no-modify-path`.
 
 ## Local preview and testing
 
