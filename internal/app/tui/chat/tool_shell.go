@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode"
 
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/widgets"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"

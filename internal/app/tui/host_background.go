@@ -684,7 +684,7 @@ func (h *Host) restoreSessionMetadata() {
 	state := snap.State()
 
 	// Restore saved provider & model so resumed sessions continue on the
-	// provider/model recorded in the session log (matching tuilegacy).
+	// provider/model recorded in the session log.
 	if cfg.Provider != nil && *cfg.Provider != "" {
 		savedProv := llm.ProviderID(*cfg.Provider)
 		if (h.provider == nil || h.provider.Name() != string(savedProv)) && h.store != nil {
@@ -776,7 +776,53 @@ func (h *Host) restoreSessionMetadata() {
 	for _, call := range unfinished.Unknown {
 		h.addNotice(chat.NoticeWarning, "Tool call "+call+" was allowed but has no committed completion; its outcome is unknown and it was not retried.")
 	}
+	h.addInterruptedTurnResumeNotice(snap)
+	h.cost = llm.CostTotal{}
+	if h.currentModel != nil {
+		if c, ok := llm.EstimateCost(h.currentModel.Provider, h.currentModel.AuthMethod, h.currentModel.ModelID, snap.TotalUsage()); ok {
+			h.cost = h.cost.Add(c)
+		}
+	}
 	h.refreshStatus()
+}
+
+// addInterruptedTurnResumeNotice explains an unanswered last turn after resume
+// (for example a cancelled inference that never committed assistant output).
+func (h *Host) addInterruptedTurnResumeNotice(snap session.Projection) {
+	events := snap.BranchEvents()
+	lastUser := -1
+	for i, event := range events {
+		payload, ok := event.Payload.(*session.MessageAppendPayload)
+		if !ok {
+			continue
+		}
+		for _, msg := range payload.Messages {
+			if msg.Role == ai.RoleUser && len(msg.ToolResults()) == 0 {
+				lastUser = i
+			}
+		}
+	}
+	if lastUser < 0 {
+		return
+	}
+	hasAssistant, interrupted := false, false
+	for _, event := range events[lastUser+1:] {
+		switch payload := event.Payload.(type) {
+		case *session.MessageAppendPayload:
+			for _, msg := range payload.Messages {
+				if msg.Role == ai.RoleAssistant {
+					hasAssistant = true
+				}
+			}
+		case *session.InferenceFinishPayload:
+			if payload.Outcome == session.OutcomeCancelled || payload.Outcome == session.OutcomeFailure {
+				interrupted = true
+			}
+		}
+	}
+	if !hasAssistant && interrupted {
+		h.addNotice(chat.NoticeWarning, "The previous turn was interrupted before a response was committed; send your prompt again if needed.")
+	}
 }
 
 // ── Runtime Config Drift Detection ──────────────────────────────────────────

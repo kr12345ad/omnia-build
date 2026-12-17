@@ -38,7 +38,7 @@ type Question struct {
 
 func NewQuestion(req *tool.QuestionRequest, onFinish func(*tool.QuestionResponse)) *Question {
 	// Strip a trailing model-supplied "Other" option so it does not duplicate
-	// the built-in direct-type custom response row (matching tuilegacy).
+	// the built-in direct-type custom response row.
 	if req != nil {
 		cp := *req
 		cp.Questions = make([]tool.Question, len(req.Questions))

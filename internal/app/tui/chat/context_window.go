@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
 	"github.com/genai-io/tui-go"
 	"github.com/genai-io/tui-go/ansi"
 	"github.com/genai-io/tui-go/theme"

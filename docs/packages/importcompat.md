@@ -15,8 +15,8 @@ Moving to Omnia Build should not require rebuilding instructions, skills,
 agents, commands, permissions, hooks, and MCP servers by hand. This package
 reads each product's user and project configuration formats, normalizes them
 into San's native layouts, and produces a reviewable dry-run `Plan` before
-anything is written. Hosts (`omnia import`, TUI `/import`, and the legacy TUI
-handler) own presentation, confirmation, and reloading; the package itself only
+anything is written. Hosts (`omnia import` and the TUI `/import` handler) own presentation,
+confirmation, and reloading; the package itself only
 reads sources and plans or applies native files and sessions.
 
 ## Contract

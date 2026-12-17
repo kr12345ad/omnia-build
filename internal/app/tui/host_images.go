@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/input"
+	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/image"
 	"github.com/genai-io/san/internal/llm"

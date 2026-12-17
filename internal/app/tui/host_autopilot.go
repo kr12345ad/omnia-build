@@ -14,8 +14,8 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/widgets"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/aside"
 	"github.com/genai-io/san/internal/autopilot"
 	"github.com/genai-io/san/internal/autopilot/judge"

@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/input"
-	"github.com/genai-io/san/internal/app/tuilegacy/widgets"
+	"github.com/genai-io/san/internal/app/tui/input"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/aside"
 	"github.com/genai-io/san/internal/command"
 	"github.com/genai-io/san/internal/core"

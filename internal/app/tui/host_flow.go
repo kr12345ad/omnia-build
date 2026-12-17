@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/input"
+	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/aside"
 	"github.com/genai-io/san/internal/command"
 	"github.com/genai-io/san/internal/core"
@@ -782,7 +782,7 @@ func (h *Host) viewportWidth() int {
 }
 
 // flowSuggestionsForHost generates dynamic /flow subcommand, saved flow name,
-// and template input (key=) suggestions matching tuilegacy/command_suggestions.go.
+// and template input (key=) suggestions.
 func (h *Host) flowSuggestionsForHost(args string) []chat.CommandSuggestion {
 	sub, rest, hasSub := strings.Cut(args, " ")
 	if !hasSub {

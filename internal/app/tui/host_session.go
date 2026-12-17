@@ -7,9 +7,10 @@ import (
 	"strings"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
 	"github.com/genai-io/san/internal/contextpack"
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/snapshot"
 	"github.com/genai-io/san/internal/tool"
@@ -139,6 +140,8 @@ func (h *Host) resumeSessionByID(ctx context.Context, rawID string) error {
 	h.restoreSessionMetadata()
 	h.bindSessionLifecycle()
 	h.syncActiveRecipe()
+	// Backfill state omitted by older/cancelled runs once the session is live.
+	h.persistSessionState()
 	return nil
 }
 
@@ -190,6 +193,7 @@ func (h *Host) resetConversation() {
 	}
 	h.contextTokens = 0
 	h.cacheUsage = contextpack.Usage{}
+	h.cost = llm.CostTotal{}
 	h.compressions = 0
 	h.activeAssistant = nil
 	h.lastFailedAssistant = nil
@@ -542,7 +546,12 @@ func (h *Host) rebuildTranscriptFromSession() {
 	snap := h.session.Snapshot()
 	rows := h.sessions.ChatRows(snap)
 	h.contextTokens = lastBranchContextTokens(&snap)
-	h.cacheUsage = contextpack.Usage{}
+	usage := snap.TotalUsage()
+	h.cacheUsage = contextpack.Usage{
+		InputTokens:      usage.Input,
+		CacheReadTokens:  usage.CacheRead,
+		CacheWriteTokens: usage.CacheWrite,
+	}
 	if len(rows) == 0 && h.layout.Welcome != nil {
 		h.layout.Document.Add(h.layout.Welcome)
 	}

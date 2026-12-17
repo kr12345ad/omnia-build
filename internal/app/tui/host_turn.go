@@ -9,8 +9,8 @@ import (
 
 	apphook "github.com/genai-io/san/internal/app/hook"
 	"github.com/genai-io/san/internal/app/tui/chat"
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/input"
+	"github.com/genai-io/san/internal/app/tui/input"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
 	"github.com/genai-io/san/internal/contextpack"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/llm"
@@ -53,7 +53,7 @@ func (h *Host) Submit(raw string) {
 
 	// While a turn is streaming or a Flow lease is capturing, only side commands
 	// (/btw, /recap, /group) and /flow stop execute immediately; all other slash
-	// commands and prompts queue until the turn finishes (matching tuilegacy).
+	// commands and prompts queue until the turn finishes.
 	if h.streaming || h.flowMainCapturing() {
 		if input.IsSideCommand(text) || input.IsFlowStopCommand(text) {
 			h.handleSlashCommand(text)
@@ -137,6 +137,9 @@ func (h *Host) dispatchTurnWithDisplay(text, display string) {
 		h.addNotice(chat.NoticeError, fmt.Sprintf("Failed to start agent: %v", err))
 		return
 	}
+	// Record provider/model/mode/cwd before inference starts so even a turn
+	// interrupted before completion resumes with the right session state.
+	h.persistSessionState()
 
 	if h.reminders != nil {
 		h.reminders.RequeueProvider(reminder.ProviderEnvironment)
@@ -186,6 +189,7 @@ func (h *Host) dispatchSyntheticTurn(prompt, display string, completion *session
 		h.addNotice(chat.NoticeError, fmt.Sprintf("Failed to start agent: %v", err))
 		return
 	}
+	h.persistSessionState()
 	if h.reminders != nil {
 		h.reminders.RequeueProvider(reminder.ProviderEnvironment)
 	}
@@ -258,6 +262,7 @@ func (h *Host) Interrupt() {
 	}
 	h.streaming = false
 	h.layout.Wait.Stop()
+	h.persistSessionState()
 	h.refreshTracker()
 	h.refreshMissionOffer()
 	h.syncGroupState()
@@ -476,7 +481,18 @@ func isTerminalOutboxEvent(ev core.Event) bool {
 
 func (h *Host) applyOutboxEvent(ev core.Event) {
 	switch e := ev.(type) {
+	case sdkagent.MessageAdded:
+		if e.Message.Role == ai.RoleUser && len(e.Message.ToolResults()) == 0 {
+			h.persistSessionState()
+		}
+
 	case sdkagent.InferenceStart:
+		if h.session != nil {
+			snap := h.session.Snapshot()
+			if snap.State().Title == nil {
+				h.persistSessionState()
+			}
+		}
 		h.streaming = true
 		if e.Attempt > 1 && h.lastFailedAssistant != nil {
 			h.layout.Document.Remove(h.lastFailedAssistant)
@@ -726,6 +742,7 @@ func (h *Host) finishStreaming(stopErr error, result core.Result, flowOwned bool
 	}
 	h.refreshTracker()
 	h.syncGroupState()
+	h.persistSessionState()
 	h.refreshStatus()
 	if stopErr == nil {
 		h.maybeCaptureRecipe()

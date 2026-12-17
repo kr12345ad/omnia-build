@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/widgets"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/tui-go"
 	"github.com/genai-io/tui-go/ansi"
@@ -111,7 +111,7 @@ func (r *RichNotice) Render(ctx tui.RenderContext, width int) tui.Lines {
 	})
 }
 
-// NewRecapNotice renders a /recap notice matching tuilegacy/chat.RenderRecap.
+// NewRecapNotice renders a /recap notice matching the shared chat renderer's RenderRecap.
 func NewRecapNotice(facts, body string) *RichNotice {
 	return &RichNotice{
 		render: func(ctx tui.RenderContext, cols int) []string {

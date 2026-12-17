@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/sdk-go/pkg/ai"
 	"github.com/genai-io/tui-go"

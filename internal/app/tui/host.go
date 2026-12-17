@@ -15,10 +15,10 @@ import (
 
 	"github.com/genai-io/san/internal/app/ext"
 	"github.com/genai-io/san/internal/app/tui/chat"
+	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/app/tui/overlay"
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/input"
-	"github.com/genai-io/san/internal/app/tuilegacy/widgets"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/command"
 	"github.com/genai-io/san/internal/contextpack"
 	"github.com/genai-io/san/internal/core"
@@ -596,6 +596,7 @@ func (h *Host) Close() error {
 		cancel()
 	}
 	if h.session != nil {
+		h.persistSessionState()
 		err = errors.Join(err, h.session.Close())
 		h.session = nil
 	}
@@ -619,7 +620,7 @@ func (h *Host) handleGlobalKey(e term.KeyEvent) tui.KeyResult {
 	}
 	switch e.String() {
 	case "ctrl+c":
-		// Clear a non-empty draft before interrupting a streaming turn (matching tuilegacy).
+		// Clear a non-empty draft before interrupting a streaming turn.
 		if h.layout.Composer.Text() != "" {
 			h.layout.Composer.SetText("")
 			h.layout.Suggestions.Clear()

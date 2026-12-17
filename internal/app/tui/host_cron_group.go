@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/llm"
@@ -36,7 +36,7 @@ func (h *Host) startCronLoop() {
 	stop := make(chan struct{})
 	h.cronStop = stop
 	go func() {
-		// Immediate tick on startup (matching tuilegacy), then every 30s.
+		// Immediate tick on startup, then every 30s.
 		if h.engine != nil {
 			h.engine.Update(func() { h.handleCronTick() })
 		}
@@ -566,7 +566,7 @@ func (h *Host) renameGroupMember(name, role string) {
 }
 
 // groupSuggestionsForHost generates context-aware /group slash suggestions
-// matching tuilegacy/group.go:groupSuggestions.
+
 func groupSuggestionsForHost(args string) []chat.CommandSuggestion {
 	sub, rest, hasSub := strings.Cut(args, " ")
 	if !hasSub {

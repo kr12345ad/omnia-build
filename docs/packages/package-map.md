@@ -21,11 +21,10 @@ the assignment changes.
 | `internal/app/tui` | `app` | Default `tui-go` interactive host (`Host`, declarative Flex layout, Fullscreen/Inline screen modes). |
 | `internal/app/tui/chat` | `app` | Persistent, cached conversation and dock components for `tui`. |
 | `internal/app/tui/overlay` | `app` | Anchored modal and picker overlays for `tui`. |
-| `internal/app/tuilegacy` | `app` | Legacy Bubble Tea interactive host (opt-in via `--legacy-tui` or `SAN_TUI=legacy`), session restore and event routing. |
-| `internal/app/tuilegacy/chat` | `app` | Legacy Bubble Tea conversation rendering state and agent outbox observation. |
-| `internal/app/tuilegacy/input` | `app` | Legacy Bubble Tea text input, selectors, approvals, user-input flow. |
+| `internal/app/tui/render` | `app` | Shared transcript, tool, markdown and diff rendering primitives used by the `tui` host. |
+| `internal/app/tui/input` | `app` | Shared command parsing, selectors, approvals and user-input helpers used by the `tui` host. |
 | `internal/app/ask` | `app` | User request lifetimes and permission resolution shared by TUI and ACP; no rendering or transport. |
-| `internal/app/tuilegacy/widgets` | `app` | Shared terminal widgets, including input history (`widgets/history`) and completions (`widgets/suggest`). |
+| `internal/app/tui/widgets` | `app` | Shared terminal widgets, including input history (`widgets/history`) and completions (`widgets/suggest`). |
 | `internal/app/acp` | `app` | ACP stdio host: native sessions, turns, permissions, extensions and workers, without the TUI. |
 | `internal/app/ext` | `app` | Exposes plugin-provided extensions to hosts. |
 | `internal/app/inspector` | `app` | Transcript inspector server, replay, stream, embedded UI. |

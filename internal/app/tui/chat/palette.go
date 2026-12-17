@@ -6,8 +6,8 @@ import (
 	"github.com/genai-io/tui-go/theme"
 )
 
-// San's canonical palette mirrored from internal/app/tuilegacy/widgets/theme.go
-// and internal/app/tuilegacy/welcome.go so tui preserves San's exact visual identity.
+// San's canonical palette mirrored from internal/app/tui/widgets/theme.go
+// so the tui preserves San's exact visual identity.
 
 // DarkTheme returns San's canonical dark theme palette.
 func DarkTheme() *theme.Theme {

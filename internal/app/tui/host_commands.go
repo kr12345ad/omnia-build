@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
+	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/app/tui/overlay"
-	"github.com/genai-io/san/internal/app/tuilegacy/input"
-	"github.com/genai-io/san/internal/app/tuilegacy/widgets/suggest"
+	"github.com/genai-io/san/internal/app/tui/widgets/suggest"
 	"github.com/genai-io/san/internal/command"
 	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/llm"

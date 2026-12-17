@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
 	"github.com/genai-io/tui-go"
 	"github.com/genai-io/tui-go/ansi"
 )
@@ -52,8 +52,7 @@ func (q *QueuePreview) Render(ctx tui.RenderContext, width int) tui.Lines {
 		}
 		th := ctx.ThemeOrDefault()
 		syncWidgetsTheme(th)
-		// On short viewports collapse multi-item queues to the head + "+N more"
-		// (matching tuilegacy/view.go:686-695).
+		// On short viewports collapse multi-item queues to the head + "+N more".
 		items := q.items
 		selectIdx := q.selectIdx
 		overflow := 0

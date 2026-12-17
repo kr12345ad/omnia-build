@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	oldchat "github.com/genai-io/san/internal/app/tuilegacy/chat"
-	"github.com/genai-io/san/internal/app/tuilegacy/widgets"
+	oldchat "github.com/genai-io/san/internal/app/tui/render"
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/tui-go"
 	"github.com/genai-io/tui-go/ansi"
@@ -93,7 +93,7 @@ func (w *WaitIndicator) Visible(trackerVisible, queueVisible bool) bool {
 	return w.flash != "" || (!trackerVisible && w.historyHint != "") || w.updateNotice != ""
 }
 
-// waitVisible applies tuilegacy's foreground wait priority rules:
+// waitVisible applies San's foreground wait priority rules:
 //   - Explicit status labels ("Retrying…", "Compacting…", "Drafting command…") stay visible.
 //   - Routine "On it" (< WaitQuietAfter) yields to either tasks or queued prompts.
 //   - Quiet "Thinking" (>= WaitQuietAfter) yields to the task tracker, but shows
@@ -215,11 +215,11 @@ func (w *WaitIndicator) Render(ctx tui.RenderContext, width int) tui.Lines {
 		leftW := ansi.Width(left)
 		hintBudget := avail - leftW
 		if left != "" {
-			hintBudget -= 3 // footerStatusGap matching tuilegacy
+			hintBudget -= 3 // footerStatusGap
 		}
 		var rightParts []string
 		// Prioritize the installed-update prompt ("Restart to update") over
-		// collapsed task history on narrow viewports, matching tuilegacy.
+		// collapsed task history on narrow viewports.
 		if showUpdate {
 			const cta = "Restart to update"
 			if prefix, ok := strings.CutSuffix(w.updateNotice, cta); ok && prefix != "" {
