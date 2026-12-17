@@ -21,15 +21,17 @@ import (
 // cards, live status, a location bar above the prompt, direct prompting, and
 // Esc back to the parent session.
 type subagentFocusState struct {
-	taskID      string
-	sessionID   string
-	parentTitle string
-	agentName   string
-	title       string
-	status      string
-	optimistic  []string
-	fingerprint string
-	lastRefresh time.Time
+	taskID        string
+	sessionID     string
+	parentTitle   string
+	agentName     string
+	title         string
+	status        string
+	optimistic    []string
+	fingerprint   string
+	lastRefresh   time.Time
+	cachedInfo    task.TaskInfo
+	hasCachedInfo bool
 }
 
 func (h *Host) sessionDisplayTitle() string {
@@ -97,16 +99,11 @@ func subagentFocusStatus(info task.TaskInfo) string {
 }
 
 func (h *Host) openSubagentSession(taskID string) {
-	if h.tasks == nil {
-		h.addNotice(chat.NoticeError, "Tasks unavailable.")
-		return
-	}
-	bg, ok := h.tasks.Get(taskID)
-	if !ok || bg.GetType() != task.TaskTypeAgent {
+	info, ok := h.subagentInfo(taskID)
+	if !ok {
 		h.addNotice(chat.NoticeError, fmt.Sprintf("Agent task not found: %s", taskID))
 		return
 	}
-	info := bg.GetStatus()
 	if info.ParentSessionID != "" && h.session != nil && info.ParentSessionID != h.session.ID() {
 		h.addNotice(chat.NoticeError, "Subagent belongs to a different session.")
 		return
@@ -125,6 +122,8 @@ func (h *Host) openSubagentSession(taskID string) {
 		focus = &subagentFocusState{taskID: taskID}
 		h.subagentFocus = focus
 	}
+	focus.cachedInfo = info
+	focus.hasCachedInfo = true
 	focus.parentTitle = h.sessionDisplayTitle()
 	focus.agentName = strings.TrimSpace(info.AgentName)
 	focus.title = strings.TrimSpace(info.Description)
@@ -211,7 +210,19 @@ func (h *Host) refreshSubagentFocus(force bool) bool {
 			hasInfo = true
 		}
 	}
+	if !hasInfo && focus.hasCachedInfo {
+		info = focus.cachedInfo
+		hasInfo = true
+	}
+	if !hasInfo {
+		if found, ok := h.subagentInfo(focus.taskID); ok {
+			info = found
+			hasInfo = true
+		}
+	}
 	if hasInfo {
+		focus.cachedInfo = info
+		focus.hasCachedInfo = true
 		if focus.agentName == "" {
 			focus.agentName = strings.TrimSpace(info.AgentName)
 		}

@@ -57,24 +57,28 @@ type subagentTreeNode struct {
 }
 
 func (h *Host) subagentTasks() []task.TaskInfo {
-	if h.tasks == nil {
-		return nil
-	}
 	sessionID := ""
 	if h.session != nil {
 		sessionID = h.session.ID()
 	}
 	var out []task.TaskInfo
-	for _, bg := range h.tasks.List() {
-		info := bg.GetStatus()
-		if info.Type != task.TaskTypeAgent {
-			continue
+	seen := map[string]bool{}
+	if h.tasks != nil {
+		for _, bg := range h.tasks.List() {
+			info := bg.GetStatus()
+			if info.Type != task.TaskTypeAgent {
+				continue
+			}
+			if sessionID != "" && info.ParentSessionID != "" && info.ParentSessionID != sessionID {
+				continue
+			}
+			if info.ID != "" {
+				seen[info.ID] = true
+			}
+			out = append(out, info)
 		}
-		if sessionID != "" && info.ParentSessionID != "" && info.ParentSessionID != sessionID {
-			continue
-		}
-		out = append(out, info)
 	}
+	out = append(out, h.historicalSubagentTasks(seen)...)
 	return out
 }
 
@@ -285,8 +289,8 @@ func (h *Host) openSubagentsPanel() {
 
 func (h *Host) openSubagentPrompt(taskID string) {
 	label := taskID
-	if bg, ok := h.tasks.Get(taskID); ok {
-		label = subagentLabel(bg.GetStatus())
+	if info, ok := h.subagentInfo(taskID); ok {
+		label = subagentLabel(info)
 	}
 	h.dismissOverlay()
 	var prompt *overlay.TextPrompt
@@ -315,6 +319,9 @@ func (h *Host) stopSubagentTask(taskID string) error {
 	}
 	bg, ok := h.tasks.Get(taskID)
 	if !ok {
+		if _, hist := h.subagentInfo(taskID); hist {
+			return fmt.Errorf("subagent %s is not running", taskID)
+		}
 		return fmt.Errorf("agent task not found: %s", taskID)
 	}
 	if bg.GetType() != task.TaskTypeAgent {
@@ -349,6 +356,9 @@ func (h *Host) promptSubagentTask(taskID, message string) (string, error) {
 	}
 	bg, ok := h.tasks.Get(taskID)
 	if !ok {
+		if _, hist := h.subagentInfo(taskID); hist {
+			return "", fmt.Errorf("subagent %s is from an earlier run and cannot be prompted; start a new agent instead", taskID)
+		}
 		return "", fmt.Errorf("agent task not found: %s", taskID)
 	}
 	if bg.GetType() != task.TaskTypeAgent {

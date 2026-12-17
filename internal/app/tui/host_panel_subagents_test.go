@@ -2,8 +2,12 @@ package tui
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/runtime/mail"
@@ -204,6 +208,74 @@ func TestOpeningSubagentShowsFullSessionViewAndPromptsDirectly(t *testing.T) {
 	}
 	if h.Layout().SubagentBar.Visible() {
 		t.Fatal("subagent bar should be hidden after exiting focus")
+	}
+}
+
+func TestSubagentsPanelShowsFinishedSubagentsFromPersistedHistory(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	h, ht := newTestHost(t, 120, 40)
+	if h.session == nil || h.sessions == nil || h.tasks == nil {
+		t.Fatal("test host missing session services")
+	}
+	// Create a child session and a persisted task log, but no live task in the
+	// RunSet (simulating a restarted process where finished subagents should
+	// still be inspectable).
+	child, err := h.session.CreateChild(context.Background(), "spawn-old", session.CreateOptions{
+		AgentID:    "finished-task",
+		InitialCWD: h.cwd,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := core.UserMessage("Audit the finished work", nil)
+	u.ID = "old-child-user"
+	if err := child.Append(context.Background(), session.Event{Payload: session.MessageAppendPayload{Messages: []ai.Message{u}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := child.Append(context.Background(), undoStartEvent(t, child)); err != nil {
+		t.Fatal(err)
+	}
+	start := child.Head()
+	a := core.AssistantMessage("Audit complete. No issues found.", "", nil)
+	a.ID = "old-child-assistant"
+	if err := child.Append(context.Background(), session.Event{
+		Source:  &session.EventRef{Seq: start},
+		Payload: session.MessageAppendPayload{Messages: []ai.Message{a}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	logDir := h.taskOutputsDir(h.session.ID())
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	log := strings.Join([]string{
+		fmt.Sprintf(`{"timestamp":%q,"event":"task.started","task_type":"agent","description":"Audit finished work","metadata":{"agent_name":"Reviewer"}}`, now),
+		fmt.Sprintf(`{"timestamp":%q,"event":"agent.identity","metadata":{"agent_id":%q,"agent_name":"Reviewer"}}`, now, child.ID()),
+		fmt.Sprintf(`{"timestamp":%q,"event":"task.output","content":"Audit complete. No issues found."}`, now),
+		fmt.Sprintf(`{"timestamp":%q,"event":"task.completed","status":"completed","metadata":{"attempt":1,"error":""}}`, now),
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(logDir, "finished-task.log"), []byte(log), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	h.Submit("/subagents")
+	h.Engine().RenderNow()
+	screen := strings.Join(ht.ScreenLines(), "\n")
+	for _, want := range []string{"Subagents", "Audit finished work", "completed"} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("subagents panel missing finished subagent %q:\n%s", want, screen)
+		}
+	}
+	// Opening the completed historical subagent shows its full transcript.
+	h.Engine().DispatchEvent(term.KeyEvent{Code: term.KeyEnter})
+	h.Engine().RenderNow()
+	screen = strings.Join(ht.ScreenLines(), "\n")
+	for _, want := range []string{"Audit the finished work", "Audit complete. No issues found."} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("finished subagent view missing %q:\n%s", want, screen)
+		}
 	}
 }
 
