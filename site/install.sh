@@ -16,31 +16,66 @@ DOWNLOAD_BASE="${OMNIA_DOWNLOAD_BASE:-}"
 MODIFY_PATH=1
 COMMAND="install"
 
-info() { printf '%s\n' "$*"; }
-warn() { printf 'warning: %s\n' "$*" >&2; }
-die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != "dumb" ]; then
+    C_RESET=$(printf '\033[0m')
+    C_BOLD=$(printf '\033[1m')
+    C_DIM=$(printf '\033[2m')
+    C_GREEN=$(printf '\033[32m')
+    C_CYAN=$(printf '\033[36m')
+    C_YELLOW=$(printf '\033[33m')
+    C_RED=$(printf '\033[31m')
+else
+    C_RESET=""
+    C_BOLD=""
+    C_DIM=""
+    C_GREEN=""
+    C_CYAN=""
+    C_YELLOW=""
+    C_RED=""
+fi
+
+banner() {
+    printf '\n  %s%s◆%s %s%sOmnia Build%s %sinstaller%s\n\n' \
+        "$C_BOLD" "$C_CYAN" "$C_RESET" "$C_BOLD" "$C_CYAN" "$C_RESET" "$C_DIM" "$C_RESET"
+}
+
+step() {
+    printf '  %s▸%s %s\n' "$C_CYAN" "$C_RESET" "$*"
+}
+
+ok() {
+    printf '  %s✓%s %s\n' "$C_GREEN" "$C_RESET" "$*"
+}
+
+warn() {
+    printf '  %s!%s %s\n' "$C_YELLOW" "$C_RESET" "$*" >&2
+}
+
+die() {
+    printf '  %s✗%s %s\n' "$C_RED" "$C_RESET" "$*" >&2
+    exit 1
+}
 
 usage() {
+    banner
     printf '%s\n' \
-        "Omnia Build installer" \
+        "  Usage: install.sh [command] [options]" \
         "" \
-        "Usage: install.sh [command] [options]" \
+        "  Commands:" \
+        "    install      Install or upgrade Omnia Build (default)" \
+        "    upgrade      Install or upgrade Omnia Build" \
+        "    uninstall    Remove omnia" \
         "" \
-        "Commands:" \
-        "  install      Install or upgrade Omnia Build (default)" \
-        "  upgrade      Install or upgrade Omnia Build" \
-        "  uninstall    Remove omnia and the san compatibility wrapper" \
+        "  Options:" \
+        "    -v, --version VERSION   Install a specific release (for example v1.25.10)" \
+        "    -d, --dir PATH          Install directory (default: \$HOME/.local/bin)" \
+        "        --repo OWNER/NAME   GitHub repository (default: genai-io/san)" \
+        "    -b, --binary PATH       Install a local omnia binary instead of downloading" \
+        "        --no-modify-path    Do not add the install directory to shell config" \
+        "    -h, --help              Show this help" \
         "" \
-        "Options:" \
-        "  -v, --version VERSION   Install a specific release (for example v1.25.10)" \
-        "  -d, --dir PATH          Install directory (default: \$HOME/.local/bin)" \
-        "      --repo OWNER/NAME   GitHub repository (default: genai-io/san)" \
-        "  -b, --binary PATH       Install a local omnia binary instead of downloading" \
-        "      --no-modify-path    Do not add the install directory to shell config" \
-        "  -h, --help              Show this help" \
-        "" \
-        "Environment:" \
-        "  OMNIA_VERSION, OMNIA_INSTALL_DIR, OMNIA_REPO, OMNIA_BINARY, OMNIA_DOWNLOAD_BASE"
+        "  Environment:" \
+        "    OMNIA_VERSION, OMNIA_INSTALL_DIR, OMNIA_REPO, OMNIA_BINARY, OMNIA_DOWNLOAD_BASE"
 }
 
 parse_args() {
@@ -204,6 +239,7 @@ verify_checksum() {
     if [ "$actual" != "$expected" ]; then
         die "checksum mismatch for ${asset_name}"
     fi
+    ok "Checksum verified"
 }
 
 extract_binary() {
@@ -214,11 +250,12 @@ extract_binary() {
     fi
     if [ -f "$tmp_dir/omnia" ]; then
         BIN_PATH="$tmp_dir/omnia"
-    elif [ -f "$tmp_dir/san" ]; then
-        BIN_PATH="$tmp_dir/san"
     else
-        BIN_PATH=$(find "$tmp_dir" -type f \( -name omnia -o -name san \) 2>/dev/null | head -n 1 || true)
-        [ -n "$BIN_PATH" ] || die "archive did not contain an omnia or san binary"
+        BIN_PATH=$(find "$tmp_dir" -type f -name omnia 2>/dev/null | head -n 1 || true)
+        if [ -z "$BIN_PATH" ]; then
+            BIN_PATH=$(find "$tmp_dir" -type f -name san 2>/dev/null | head -n 1 || true)
+        fi
+        [ -n "$BIN_PATH" ] || die "archive did not contain an omnia binary"
     fi
     chmod 755 "$BIN_PATH"
 }
@@ -238,11 +275,6 @@ install_binary() {
     cp "$src" "$tmp_target" || die "failed to copy binary to ${INSTALL_DIR}"
     chmod 755 "$tmp_target" || die "failed to chmod binary"
     mv -f "$tmp_target" "$INSTALL_DIR/omnia" || { rm -f "$tmp_target"; die "failed to install ${INSTALL_DIR}/omnia"; }
-    rm -f "$INSTALL_DIR/san"
-    if ! ln -s omnia "$INSTALL_DIR/san" 2>/dev/null; then
-        cp "$INSTALL_DIR/omnia" "$INSTALL_DIR/san"
-        chmod 755 "$INSTALL_DIR/san"
-    fi
 }
 
 shell_rc_file() {
@@ -288,20 +320,27 @@ ensure_path() {
         warn "Add it manually: export PATH=\"${INSTALL_DIR}:\$PATH\""
         return 0
     }
-    info "Added ${INSTALL_DIR} to PATH in ${rc_file}. Open a new terminal to use it."
+    ok "Added ${INSTALL_DIR} to PATH in ${rc_file}"
+    printf '    %sOpen a new terminal to use omnia.%s\n' "$C_DIM" "$C_RESET"
 }
 
 do_install() {
+    banner
     if [ -n "$BINARY_PATH" ]; then
-        install_local_binary "$BINARY_PATH"
+        local_path="$BINARY_PATH"
+        install_local_binary "$local_path" || exit 1
+        step "Installing local binary"
     else
         require_tools
         detect_platform
+        step "Platform: ${OS}/${ARCH}"
         if [ -n "$REQUESTED_VERSION" ]; then
             VERSION=$(normalize_version "$REQUESTED_VERSION")
+            step "Installing Omnia Build v${VERSION}"
         else
-            info "Fetching latest Omnia Build release..."
+            step "Resolving latest release"
             VERSION=$(get_latest_version)
+            printf '    %sv%s%s\n' "$C_DIM" "$VERSION" "$C_RESET"
         fi
         [ -n "$VERSION" ] || die "could not determine release version"
 
@@ -309,33 +348,31 @@ do_install() {
         trap 'rm -rf "$TMP_DIR"' 0 1 2 15
 
         archive="$TMP_DIR/omnia.tar.gz"
-        info "Downloading Omnia Build v${VERSION} for ${OS}/${ARCH}..."
+        step "Downloading release archive"
         if ! download_asset "$VERSION" "$archive"; then
             die "no release archive found for ${OS}/${ARCH} in ${REPO} v${VERSION}"
         fi
+        ok "Downloaded ${ASSET_NAME}"
         verify_checksum "$VERSION" "$ASSET_NAME" "$archive" "$TMP_DIR"
         extract_binary "$archive" "$TMP_DIR"
     fi
 
     install_binary "$BIN_PATH"
+    ok "Installed ${INSTALL_DIR}/omnia"
     ensure_path
-    info "Installed omnia and san to ${INSTALL_DIR}"
+    printf '\n  %s%sDone!%s Run %somnia%s to get started.\n\n' \
+        "$C_BOLD" "$C_GREEN" "$C_RESET" "$C_BOLD" "$C_RESET"
 }
 
 do_uninstall() {
-    removed=0
-    for name in omnia san; do
-        target="$INSTALL_DIR/$name"
-        if [ -e "$target" ] || [ -L "$target" ]; then
-            rm -f "$target"
-            removed=1
-            info "Removed ${target}"
-        fi
-    done
-    if [ "$removed" -eq 0 ]; then
-        warn "no Omnia Build binaries found in ${INSTALL_DIR}"
+    banner
+    target="$INSTALL_DIR/omnia"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        rm -f "$target"
+        ok "Removed ${target}"
+        printf '\n  %sUninstall complete. Configuration in ~/.san was left untouched.%s\n\n' "$C_DIM" "$C_RESET"
     else
-        info "Uninstall complete. Configuration in ~/.san was left untouched."
+        warn "no Omnia Build binary found at ${target}"
     fi
 }
 
