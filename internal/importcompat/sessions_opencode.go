@@ -111,7 +111,8 @@ func loadOpenCodeSessionByID(p *planner, id string) (*ImportedSession, error) {
 		return nil, err
 	}
 
-	rows, err := db.Query(`SELECT seq, type, time_created, data FROM session_message WHERE session_id = ? ORDER BY seq`, id)
+	textParts := loadOpenCodeTextParts(db, id)
+	rows, err := db.Query(`SELECT id, seq, type, time_created, data FROM session_message WHERE session_id = ? ORDER BY seq`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -126,12 +127,13 @@ func loadOpenCodeSessionByID(p *planner, id string) (*ImportedSession, error) {
 		UpdatedAt: msTime(updatedMS),
 	}
 	for rows.Next() {
+		var messageID string
 		var seq, timeCreated int64
 		var typ, data string
-		if err := rows.Scan(&seq, &typ, &timeCreated, &data); err != nil {
+		if err := rows.Scan(&messageID, &seq, &typ, &timeCreated, &data); err != nil {
 			return nil, err
 		}
-		item, ok, err := parseOpenCodeMessage(typ, data, timeCreated)
+		item, ok, err := parseOpenCodeMessage(typ, data, timeCreated, textParts[messageID])
 		if err != nil {
 			p.warn("skipped OpenCode session %q message seq %d: %v", id, seq, err)
 			continue
@@ -170,7 +172,39 @@ type openCodeMessageData struct {
 	} `json:"content"`
 }
 
-func parseOpenCodeMessage(typ, data string, timeCreatedMS int64) (SessionItem, bool, error) {
+// loadOpenCodeTextParts reads assistant/user text stored in the newer
+// session_part table (OpenCode moved message content out of session_message).
+// Older databases without session_part simply yield an empty map.
+func loadOpenCodeTextParts(db *sql.DB, sessionID string) map[string][]string {
+	var exists int
+	if err := db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'session_part'`).Scan(&exists); err != nil || exists == 0 {
+		return nil
+	}
+	rows, err := db.Query(`SELECT message_id, data FROM session_part WHERE session_id = ? AND type = 'text' ORDER BY message_id, ordinal`, sessionID)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	parts := map[string][]string{}
+	for rows.Next() {
+		var messageID, data string
+		if err := rows.Scan(&messageID, &data); err != nil {
+			continue
+		}
+		var part struct {
+			Text string `json:"text"`
+		}
+		if json.Unmarshal([]byte(data), &part) != nil {
+			continue
+		}
+		if text := strings.TrimSpace(part.Text); text != "" {
+			parts[messageID] = append(parts[messageID], text)
+		}
+	}
+	return parts
+}
+
+func parseOpenCodeMessage(typ, data string, timeCreatedMS int64, textParts []string) (SessionItem, bool, error) {
 	typ = strings.ToLower(strings.TrimSpace(typ))
 	switch typ {
 	case "user", "assistant", "compaction":
@@ -193,6 +227,9 @@ func parseOpenCodeMessage(typ, data string, timeCreatedMS int64) (SessionItem, b
 	case "user":
 		text := strings.TrimSpace(parsed.Text)
 		if text == "" {
+			text = strings.TrimSpace(strings.Join(textParts, "\n\n"))
+		}
+		if text == "" {
 			return SessionItem{}, false, nil
 		}
 		return SessionItem{Kind: sessionItemMessage, Role: "user", Text: text, Time: t}, true, nil
@@ -206,6 +243,9 @@ func parseOpenCodeMessage(typ, data string, timeCreatedMS int64) (SessionItem, b
 			}
 		}
 		text := strings.TrimSpace(strings.Join(parts, "\n\n"))
+		if text == "" {
+			text = strings.TrimSpace(strings.Join(textParts, "\n\n"))
+		}
 		if text == "" && (parsed.Model == nil || parsed.Model.ID == "") {
 			return SessionItem{}, false, nil
 		}

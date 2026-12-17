@@ -199,6 +199,69 @@ func TestOpenCodeSessionCurrentImportApplyAndIdempotency(t *testing.T) {
 	}
 }
 
+func TestOpenCodeSessionImportReadsSessionPartText(t *testing.T) {
+	home := realTempDir(t)
+	project := realTempDir(t)
+	t.Setenv("HOME", home)
+	dbPath := filepath.Join(home, ".local", "share", "opencode", "opencode.db")
+	db := createOpenCodeFixtureDB(t, dbPath)
+	if _, err := db.Exec(`CREATE TABLE session_part (
+		message_id text NOT NULL, session_id text NOT NULL, ordinal integer NOT NULL,
+		type text NOT NULL, call_id text, time_created integer NOT NULL,
+		time_updated integer NOT NULL, data text NOT NULL,
+		PRIMARY KEY (message_id, ordinal))`); err != nil {
+		t.Fatalf("session_part schema: %v", err)
+	}
+	const sessionID = "ses_parts_test"
+	insertOpenCodeSession(t, db, sessionID, "Parts Session", project, 1_700_000_000_000, 1_700_000_010_000)
+	insertOpenCodeMessage(t, db, "m1", sessionID, "user", 1, 1_700_000_001_000, `{"time":{"created":1700000001000},"text":"question with parts"}`)
+	insertOpenCodeMessage(t, db, "m2", sessionID, "assistant", 2, 1_700_000_002_000, `{"time":{"created":1700000002000},"model":{"id":"model-a","providerID":"provider-a"},"content":[]}`)
+	insertOpenCodeMessage(t, db, "m3", sessionID, "assistant", 3, 1_700_000_003_000, `{"time":{"created":1700000003000},"model":{"id":"model-a","providerID":"provider-a"},"content":[]}`)
+	insertOpenCodeMessage(t, db, "m4", sessionID, "assistant", 4, 1_700_000_004_000, `{"time":{"created":1700000004000},"model":{"id":"model-a","providerID":"provider-a"},"content":[]}`)
+	for _, part := range []struct {
+		id      string
+		ordinal int
+		typ     string
+		data    string
+	}{
+		{"m2", 1, "reasoning", `{"type":"reasoning","text":"private reasoning"}`},
+		{"m2", 2, "text", `{"type":"text","text":"first part of the answer"}`},
+		{"m2", 3, "tool", `{"type":"tool","name":"shell"}`},
+		{"m2", 4, "text", `{"type":"text","text":"second part of the answer"}`},
+		{"m3", 1, "text", `{"type":"text","text":"follow-up answer"}`},
+	} {
+		if _, err := db.Exec(`INSERT INTO session_part (message_id, session_id, ordinal, type, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			part.id, sessionID, part.ordinal, part.typ, 1_700_000_002_000, 1_700_000_002_000, part.data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opts := Options{Source: SourceOpenCode, WorkDir: project, HomeDir: home, Sessions: true, SessionID: sessionID}
+	plan, err := PlanImport(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Sessions) != 1 {
+		t.Fatalf("planned sessions = %d, warnings=%v", len(plan.Sessions), plan.Warnings)
+	}
+	sess := plan.Sessions[0]
+	if sess.MessageCount() != 3 {
+		t.Fatalf("messages = %d, want 3: %+v", sess.MessageCount(), sess.Items)
+	}
+	var texts []string
+	for _, item := range sess.Items {
+		texts = append(texts, item.Text)
+	}
+	joined := strings.Join(texts, "\n")
+	for _, want := range []string{"question with parts", "first part of the answer", "second part of the answer", "follow-up answer"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in %q", want, joined)
+		}
+	}
+	if strings.Contains(joined, "private reasoning") {
+		t.Fatalf("reasoning part leaked into import: %q", joined)
+	}
+}
+
 func TestClaudeSessionImportAndProjectFilter(t *testing.T) {
 	home := realTempDir(t)
 	project := realTempDir(t)
