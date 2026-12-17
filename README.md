@@ -42,7 +42,7 @@
 brew install genai-io/san/san
 
 # Or use the install script hosted on GitHub Pages
-curl -fsSL https://kr12345ad.github.io/install.sh | sh
+curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh
 ```
 
 **Windows (PowerShell)**
@@ -58,7 +58,7 @@ irm https://raw.githubusercontent.com/genai-io/san/main/install.ps1 | iex
 
 ```bash
 # macOS / Linux
-curl -fsSL https://kr12345ad.github.io/install.sh | sh -s uninstall
+curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh -s uninstall
 ```
 
 ```powershell

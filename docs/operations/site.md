@@ -5,7 +5,7 @@ The GitHub Pages site is only the Omnia Build installer. `site/index.html` and
 
 ```bash
 curl -fsSL https://kr12345ad.github.io/ | sh
-curl -fsSL https://kr12345ad.github.io/install.sh | sh
+curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh
 ```
 
 serve and execute the same POSIX shell installer. There are no marketing pages

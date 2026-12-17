@@ -5,7 +5,7 @@ A 5-minute path from install to first agent turn.
 ## Install
 
 ```bash
-curl -fsSL https://kr12345ad.github.io/install.sh | sh
+curl -fsSL https://kr12345ad.github.io/omnia-build/installv1.sh | sh
 ```
 
 Re-run the same command to upgrade. To uninstall, append `-s uninstall`.
