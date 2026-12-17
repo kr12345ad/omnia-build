@@ -19,8 +19,14 @@ type SecretPrompt struct {
 }
 
 func NewSecretPrompt(prompt string, onSubmit func(value string, ok bool)) *SecretPrompt {
+	return NewSecretPromptWithValue(prompt, "", onSubmit)
+}
+
+// NewSecretPromptWithValue creates a masked prompt prefilled with value.
+func NewSecretPromptWithValue(prompt, value string, onSubmit func(value string, ok bool)) *SecretPrompt {
 	return &SecretPrompt{
 		prompt:   strings.TrimSpace(prompt),
+		buf:      []rune(value),
 		onSubmit: onSubmit,
 	}
 }

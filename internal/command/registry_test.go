@@ -76,6 +76,9 @@ func TestBuiltinCommandsUseModelsAndExcludeRemovedCommands(t *testing.T) {
 	if _, ok := commands["models"]; !ok {
 		t.Fatal("builtin commands should include /models")
 	}
+	if info, ok := commands["marketplace"]; !ok || !strings.Contains(info.Description, "MCP Marketplace") {
+		t.Fatalf("builtin commands should include /marketplace: %+v", info)
+	}
 	for _, removed := range []string{"model", "glob"} {
 		if _, ok := commands[removed]; ok {
 			t.Fatalf("builtin commands should not include removed /%s", removed)

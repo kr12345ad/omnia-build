@@ -47,6 +47,14 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "mcp disconnect", Description: "Disconnect an MCP server"},
 		{Name: "mcp reconnect", Description: "Reconnect an MCP server"},
 	},
+	"marketplace": {
+		{Name: "marketplace list", Description: "Browse the MCP Marketplace"},
+		{Name: "marketplace search", Description: "Search MCP servers by name, id, command, category, or runtime"},
+		{Name: "marketplace installed", Description: "Show installed MCP servers"},
+		{Name: "marketplace install", Description: "Install an MCP server from the catalog (optionally with KEY=value env values)"},
+		{Name: "marketplace info", Description: "Show MCP server details and environment variables"},
+		{Name: "marketplace remove", Description: "Remove an installed MCP server"},
+	},
 	"plugin": {
 		{Name: "plugin list", Description: "List installed plugins"},
 		{Name: "plugin install", Description: "Install a plugin"},

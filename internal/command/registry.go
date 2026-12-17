@@ -60,6 +60,7 @@ func builtinCommands() []Info {
 		{Name: "memory", Description: "Browse instruction files and repository memory (browse/list/show/edit/on/off)", Group: "Memory & instructions"},
 		{Name: "reflect", Description: "Configure Auto Memory, Auto Skill, and Recap, or run a memory update", Group: "Memory & instructions"},
 		{Name: "mcp", Description: "Manage MCP servers (add/edit/remove/connect/list)", Group: "Extensions"},
+		{Name: "marketplace", Description: "Browse and install MCP servers from the MCP Marketplace (/marketplace [query|installed|install|info|remove])", Group: "Extensions"},
 		{Name: "plugin", Description: "Manage plugins (list/install/marketplace/enable/disable/info)", Group: "Extensions"},
 		{Name: "reload-plugins", Description: "Reload plugins and refresh plugin-backed skills, agents, MCP, and hooks", Group: "Extensions"},
 		{Name: "import", Description: "Import setup or sessions from OpenCode, Codex, or Claude Code (/import [source] [--sessions|--current])", Group: "Extensions"},

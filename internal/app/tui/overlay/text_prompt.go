@@ -22,9 +22,15 @@ type TextPrompt struct {
 
 // NewTextPrompt creates a text prompt with an optional hint shown under input.
 func NewTextPrompt(title, hint string, onSubmit func(value string, ok bool)) *TextPrompt {
+	return NewTextPromptWithValue(title, hint, "", onSubmit)
+}
+
+// NewTextPromptWithValue creates a text prompt prefilled with value.
+func NewTextPromptWithValue(title, hint, value string, onSubmit func(value string, ok bool)) *TextPrompt {
 	return &TextPrompt{
 		title:    strings.TrimSpace(title),
 		hint:     strings.TrimSpace(hint),
+		buf:      []rune(value),
 		onSubmit: onSubmit,
 	}
 }

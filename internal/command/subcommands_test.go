@@ -11,6 +11,8 @@ func TestMatchingCompletesSubcommandsByLevel(t *testing.T) {
 		"/flow ":               {"flow list", "flow show", "flow run", "flow stop", "flow new", "flow from-skill", "flow edit", "flow inspect"},
 		"/flow sh":             {"flow show"},
 		"/plugin marketplace ": {"plugin marketplace list", "plugin marketplace add", "plugin marketplace remove", "plugin marketplace sync"},
+		"/marketplace ":        {"marketplace list", "marketplace search", "marketplace installed", "marketplace install", "marketplace info", "marketplace remove"},
+		"/marketplace inst":    {"marketplace installed", "marketplace install"},
 		"/memory edit g":       {"memory edit global"},
 		"/import ":             {"import opencode", "import codex", "import claude", "import all"},
 		"/import cl":           {"import claude"},

@@ -56,6 +56,25 @@ or restore an empty set with `ResetDefault`.
 - Concurrency: the server set is mutex-protected; per-client message routing
   is goroutine-safe.
 
+## Marketplace
+
+The MCP Marketplace is the runnable-server catalog mirrored from the Omnia
+desktop app (`packages/app/src/mcp/marketplace.json`, generated from the
+official MCP registry, Docker MCP catalog, and npm download counts). The
+14,954-entry snapshot is embedded from `internal/mcp/marketplace.json` and
+decoded lazily the first time `/marketplace` opens, so it works offline and
+adds nothing to startup.
+
+`mcp.LoadMarketplaceCatalog` returns the cached servers ordered by popularity.
+`MarketplaceFilterServers` mirrors the desktop filters (tokenized query across
+name/description/id/command/category/runtime, category, runtime, popular/name
+sort, offset/limit). `MarketplaceServerKey`/`UniqueMarketplaceServerKey` derive
+and deduplicate safe config names, `MarketplaceServerConfig` builds a standard
+stdio `ServerConfig` from the catalog command plus non-empty env values, and
+`MarketplaceFindServer` resolves an id, command, name, or unique query. The TUI
+`/marketplace` command uses these helpers to browse/search, prompt for env
+values, install to the user scope, connect, configure, and remove servers.
+
 ## Tests
 
 ```
@@ -63,6 +82,7 @@ internal/mcp/config_test.go               — config parse/merge.
 internal/mcp/worktree_config_test.go      — checked-out config, isolated edits, trust and runtime cwd.
 internal/mcp/server_set_connecting_test.go  — connect/disconnect cycles.
 internal/mcp/hooks_test.go                — lifecycle hook emission.
+internal/mcp/marketplace_test.go          — embedded catalog, filters, keys, env config, lookup.
 ```
 
 ## See Also

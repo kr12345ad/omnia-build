@@ -18,6 +18,7 @@ type ListRow struct {
 	StateLabel  string // optional semantic state text right-aligned (colored via Enabled/Warning/Error)
 	Description string // inline preview (when enabled) and 2-line detail footer when selected
 	Hint        string // optional secondary hint line in footer when selected (e.g. skill argument hint)
+	SearchText  string // optional hidden search haystack; falls back to Name/Meta/StateLabel/Description
 	DetailBody  string // optional full scrollable detail shown on Enter when DetailOnEnter is set
 	Tab         int    // tab index when ListPanelOptions.Tabs is set
 	Enabled     bool
@@ -36,6 +37,7 @@ type ListPanelOptions struct {
 	EmptyMessage      string
 	Hints             string
 	Searchable        bool
+	MatchAllTokens    bool // require every whitespace-separated query token to match
 	ShowStatusDot     bool
 	ShowInlineDesc    bool // show muted description inline between Name and right-aligned Meta/StateLabel
 	RadioSelect       bool
@@ -117,6 +119,45 @@ func (p *ListPanel) tabRowCount(tab int) int {
 // ActiveTab returns the currently selected tab index.
 func (p *ListPanel) ActiveTab() int { return p.activeTab }
 
+// Query returns the current search query.
+func (p *ListPanel) Query() string { return string(p.query) }
+
+// SetQuery replaces the search query and reapplies the filter.
+func (p *ListPanel) SetQuery(query string) {
+	p.query = []rune(strings.TrimSpace(query))
+	p.selected = 0
+	p.scrollTop = 0
+	p.applyFilter()
+	p.Invalidate()
+}
+
+// SetActiveTab switches to the tab at index when tabs are configured.
+func (p *ListPanel) SetActiveTab(index int) {
+	if index < 0 || index >= len(p.opts.Tabs) {
+		return
+	}
+	if index == p.activeTab {
+		p.selected = 0
+		p.scrollTop = 0
+		p.applyFilter()
+		return
+	}
+	p.switchTab(index)
+}
+
+// SelectID selects the first visible row with matching ID.
+func (p *ListPanel) SelectID(id string) bool {
+	for i, row := range p.filtered {
+		if row.ID == id {
+			p.selected = i
+			p.scrollTop = 0
+			p.Invalidate()
+			return true
+		}
+	}
+	return false
+}
+
 // Reload replaces the row list in place while preserving selection and search query.
 func (p *ListPanel) Reload(rows []ListRow) {
 	prevID := ""
@@ -158,20 +199,48 @@ func (p *ListPanel) clearStatus() {
 	p.statusErr = false
 }
 
+// listPageSize returns how many rows fit in the last rendered list viewport,
+// falling back to a sensible step before the first render.
+func (p *ListPanel) listPageSize() int {
+	if page := p.visibleEnd - p.scrollTop; page > 1 {
+		return page - 1
+	}
+	return 8
+}
+
 func (p *ListPanel) Focused() bool     { return p.focused }
 func (p *ListPanel) SetFocused(f bool) { p.focused = f; p.Invalidate() }
 
 func (p *ListPanel) applyFilter() {
 	hasTabs := len(p.opts.Tabs) > 1
 	q := strings.ToLower(strings.TrimSpace(string(p.query)))
+	var tokens []string
+	if q != "" && p.opts.MatchAllTokens {
+		tokens = strings.Fields(q)
+	}
 	out := make([]ListRow, 0, len(p.allRows))
 	for _, r := range p.allRows {
 		if hasTabs && r.Tab != p.activeTab {
 			continue
 		}
 		if q != "" {
-			hay := strings.ToLower(r.Name + " " + r.Meta + " " + r.StateLabel + " " + r.Description)
-			if !strings.Contains(hay, q) {
+			hay := r.SearchText
+			if hay == "" {
+				hay = r.Name + " " + r.Meta + " " + r.StateLabel + " " + r.Description
+			}
+			hay = strings.ToLower(hay)
+			if len(tokens) > 0 {
+				matched := true
+				for _, token := range tokens {
+					if !strings.Contains(hay, token) {
+						matched = false
+						break
+					}
+				}
+				if !matched {
+					continue
+				}
+			} else if !strings.Contains(hay, q) {
 				continue
 			}
 		}
@@ -329,6 +398,34 @@ func (p *ListPanel) HandleKey(k term.KeyEvent) tui.KeyResult {
 		p.clearStatus()
 		if len(p.filtered) > 0 {
 			p.selected = (p.selected + 1) % len(p.filtered)
+			p.Invalidate()
+		}
+		return tui.KeyResult{Handled: true, Render: true}
+	case term.KeyPgUp:
+		p.clearStatus()
+		if len(p.filtered) > 0 {
+			p.selected = max(0, p.selected-p.listPageSize())
+			p.Invalidate()
+		}
+		return tui.KeyResult{Handled: true, Render: true}
+	case term.KeyPgDown:
+		p.clearStatus()
+		if len(p.filtered) > 0 {
+			p.selected = min(len(p.filtered)-1, p.selected+p.listPageSize())
+			p.Invalidate()
+		}
+		return tui.KeyResult{Handled: true, Render: true}
+	case term.KeyHome:
+		p.clearStatus()
+		if len(p.filtered) > 0 {
+			p.selected = 0
+			p.Invalidate()
+		}
+		return tui.KeyResult{Handled: true, Render: true}
+	case term.KeyEnd:
+		p.clearStatus()
+		if len(p.filtered) > 0 {
+			p.selected = len(p.filtered) - 1
 			p.Invalidate()
 		}
 		return tui.KeyResult{Handled: true, Render: true}

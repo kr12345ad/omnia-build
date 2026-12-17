@@ -148,6 +148,7 @@ type Host struct {
 	outboxCancel              context.CancelFunc
 	permCancel                context.CancelFunc
 	mcpConnectCancel          context.CancelFunc
+	mcpConnectFn              func(context.Context, string) error // test seam for marketplace/connect flows
 	mcpStateMu                sync.Mutex
 	mcpReady                  chan struct{}
 	spinnerStop               chan struct{}
@@ -175,38 +176,40 @@ type Host struct {
 	isGit                   bool
 
 	// /loop cron, /group, /flow, images, and background reflection state
-	cronQueue             []string
-	cronStop              chan struct{}
-	grp                   groupState
-	flowMain              *flowMainBridge
-	flowMainRequest       *flowMainRequest
-	flowMainStop          chan struct{}
-	pendingImages         map[int]core.Attachment
-	nextImageID           int
-	memoryUpdate          *memoryUpdateReq
-	autoSkill             autoSkillState
-	skillUsedThisTurn     bool
-	updateInstalled       string
-	updateFailedVer       string
-	updateFailedErr       error
-	promptSuggestCancel   context.CancelFunc
-	stopHookSeq           uint64
-	agentDisabledToolsSig string
-	agentAutoMemory       runtime.AutoMemoryConfig
-	agentReloadPending    bool
-	personaOverride       string
-	compressions          int
-	unfocusedSince        time.Time
-	asyncHooks            asyncHookQueue
-	fileWatchStop         chan struct{}
-	watchPaths            map[string]time.Time
-	watchMu               sync.Mutex
-	activeTaskViewer      *overlay.ListPanel
-	activeTaskViewerBuild func() []overlay.ListRow
-	subagentFocus         *subagentFocusState
-	deferredMainMail      []mail.Message
-	redoHeads             []uint64
-	redoSessionID         string
+	cronQueue              []string
+	cronStop               chan struct{}
+	grp                    groupState
+	flowMain               *flowMainBridge
+	flowMainRequest        *flowMainRequest
+	flowMainStop           chan struct{}
+	pendingImages          map[int]core.Attachment
+	nextImageID            int
+	memoryUpdate           *memoryUpdateReq
+	autoSkill              autoSkillState
+	skillUsedThisTurn      bool
+	updateInstalled        string
+	updateFailedVer        string
+	updateFailedErr        error
+	promptSuggestCancel    context.CancelFunc
+	stopHookSeq            uint64
+	agentDisabledToolsSig  string
+	agentAutoMemory        runtime.AutoMemoryConfig
+	agentReloadPending     bool
+	personaOverride        string
+	compressions           int
+	unfocusedSince         time.Time
+	asyncHooks             asyncHookQueue
+	fileWatchStop          chan struct{}
+	watchPaths             map[string]time.Time
+	watchMu                sync.Mutex
+	activeTaskViewer       *overlay.ListPanel
+	activeTaskViewerBuild  func() []overlay.ListRow
+	activeMarketplacePanel *overlay.ListPanel
+	activeMarketplaceBuild func() []overlay.ListRow
+	subagentFocus          *subagentFocusState
+	deferredMainMail       []mail.Message
+	redoHeads              []uint64
+	redoSessionID          string
 }
 
 // Run initializes San's services and runs the tui-go interactive Host.
@@ -977,6 +980,8 @@ func (h *Host) dismissOverlay() {
 	}
 	h.activeTaskViewer = nil
 	h.activeTaskViewerBuild = nil
+	h.activeMarketplacePanel = nil
+	h.activeMarketplaceBuild = nil
 	h.activeOverlayComp = nil
 	if h.activeOverlay != nil {
 		h.activeOverlay.Hide()
