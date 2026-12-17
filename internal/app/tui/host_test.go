@@ -354,6 +354,7 @@ func TestAllBuiltinSlashCommandsHandledAndBorderedPanels(t *testing.T) {
 		{"/agents", "Agents"},
 		{"/persona", "Persona"},
 		{"/mcp", "MCP Servers"},
+		{"/pair", "Pair Computers"},
 		{"/plugin", "Plugins"},
 		{"/group", "Session Group"},
 		{"/flow", "Flows"},

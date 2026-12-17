@@ -211,6 +211,10 @@ func (a *toolAdapter) Run(ctx context.Context, call ai.ToolCall) (agent.Result, 
 	}
 
 	var result toolresult.ToolResult
+	if computer, ok := RemoteComputerFromInput(input); ok {
+		result = a.executeRemote(ctx, computer, input)
+		return a.finishResult(ctx, result)
+	}
 	if it, ok := a.inner.(InteractiveTool); ok && it.RequiresInteraction() && a.askFn != nil {
 		request, err := it.PrepareInteraction(ctx, input, cwd)
 		if err != nil {
@@ -229,6 +233,35 @@ func (a *toolAdapter) Run(ctx context.Context, call ai.ToolCall) (agent.Result, 
 		result = a.inner.Execute(ctx, input, cwd)
 	}
 
+	return a.finishResult(ctx, result)
+}
+
+func (a *toolAdapter) executeRemote(ctx context.Context, computer string, input map[string]any) toolresult.ToolResult {
+	if !IsRemoteCapableTool(a.schema.Name) {
+		return toolresult.NewErrorResult(a.schema.Name, "this tool cannot run on a remote computer")
+	}
+	router := GetRemoteRouter()
+	if router == nil || len(RemoteComputers()) == 0 {
+		return toolresult.NewErrorResult(a.schema.Name, "no remote computers are paired")
+	}
+	params := make(map[string]any, len(input))
+	for key, value := range input {
+		if key == "computer" {
+			continue
+		}
+		params[key] = value
+	}
+	result, err := router.RemoteCall(ctx, computer, a.schema.Name, params)
+	if err != nil {
+		return toolresult.NewErrorResult(a.schema.Name, err.Error())
+	}
+	if result.Metadata.Title == "" {
+		result.Metadata.Title = a.schema.Name
+	}
+	return result
+}
+
+func (a *toolAdapter) finishResult(ctx context.Context, result toolresult.ToolResult) (agent.Result, error) {
 	if callID := core.ToolCallIDFromContext(ctx); callID != "" && result.HookResponse != nil {
 		if a.sideEffectFn != nil {
 			a.sideEffectFn(callID, result.HookResponse)

@@ -95,5 +95,5 @@ func GetToolSchemasWith(opts SchemaOptions) []core.ToolSchema {
 		tools = append(tools, opts.MCPTools()...)
 	}
 
-	return tools
+	return addRemoteComputerParameters(tools)
 }

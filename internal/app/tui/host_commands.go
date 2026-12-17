@@ -287,6 +287,10 @@ func (h *Host) handleSlashCommand(text string) bool {
 		h.handleMarketplaceCommand(args)
 		return true
 
+	case "pair", "remote":
+		h.handlePairCommand(args)
+		return true
+
 	case "plugin", "plugins":
 		h.handlePluginCommand(args)
 		return true
@@ -590,7 +594,7 @@ func (h *Host) openCommandPalette() {
 	rows := []overlay.ListRow{
 		{ID: "/models", Name: "Models & Providers", Meta: "/models", Description: "Switch model, adjust thinking effort, connect or configure providers"},
 		{ID: "/providers", Name: "Providers", Meta: "/providers", Description: "Browse connections; OpenCode Go is ready to connect, import reads the OpenCode catalog"},
-		{ID: "/recipe", Name: "Workspace Recipes", Meta: "/recipe", Description: "Browse auto-learned recipes; apply, rename, export, or tune auto-capture"},
+		{ID: "/recipe", Name: "Workspace Recipes", Meta: "/recipe", Description: "Browse manually saved workspace recipes; apply, delete, rename, or export"},
 		{ID: "/settings", Name: "Settings", Meta: "/settings", Description: "Appearance, permissions, context bar, git bar, preview lines"},
 		{ID: "/resume", Name: "Resume Session", Meta: "/resume", Description: "Browse, resume, fork, or delete saved sessions"},
 		{ID: "/undo", Name: "Undo Last Turn", Meta: "/undo", Description: "Revert the last user message, its replies, and its file changes"},
@@ -607,6 +611,7 @@ func (h *Host) openCommandPalette() {
 		{ID: "/persona", Name: "Persona", Meta: "/persona", Description: "Switch the active persona"},
 		{ID: "/mcp", Name: "MCP Servers", Meta: "/mcp", Description: "Connect, refresh, or disconnect MCP servers"},
 		{ID: "/marketplace", Name: "MCP Marketplace", Meta: "/marketplace", Description: "Browse and install MCP servers from the marketplace catalog"},
+		{ID: "/pair", Name: "Pair Computers", Meta: "/pair", Description: "Pair another computer over serverless WebRTC + Google STUN and expose remote tool calls"},
 		{ID: "/import", Name: "Import Setup", Meta: "/import", Description: "Import instructions, skills, commands, agents, hooks, MCP, and permissions from OpenCode, Codex, or Claude Code"},
 		{ID: "/plugin", Name: "Plugins", Meta: "/plugin", Description: "Enable or disable installed plugins"},
 		{ID: "/tasks", Name: "Background Tasks", Meta: "/tasks", Description: "Inspect output or stop running tasks"},

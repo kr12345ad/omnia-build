@@ -3,6 +3,7 @@ package ask
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"go.uber.org/zap"
 
@@ -20,7 +21,14 @@ func PreparePermission(req *runtime.PermGateRequest, cwd, mode string, settings 
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if resolved, ok := tool.Get(req.ToolName); ok {
+	if computer, ok := tool.RemoteComputerFromInput(req.Input); ok && tool.IsRemoteCapableTool(req.ToolName) {
+		// The tool will run on the paired computer; never inspect local files
+		// for a remote path or a remote working directory.
+		view.Description = fmt.Sprintf("Run %s on %s", req.ToolName, computer)
+		if req.Description != "" {
+			view.Description = req.Description + " · " + view.Description
+		}
+	} else if resolved, ok := tool.Get(req.ToolName); ok {
 		if aware, ok := resolved.(tool.PermissionAwareTool); ok {
 			rich, err := aware.PreparePermission(ctx, req.Input, cwd)
 			if err != nil {

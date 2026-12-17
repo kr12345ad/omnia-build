@@ -75,7 +75,7 @@ func (h *Host) handleRecipeCommand(args string) {
 	case "export":
 		h.exportRecipeCommand(rest)
 	default:
-		h.addNotice(chat.NoticeInfo, "Usage: /recipe [auto [on|off|<prompts>] | clear | new <name> | use <name> | show <name> | delete <name> | rename <old> <new> | export <name>]")
+		h.addNotice(chat.NoticeInfo, "Usage: /recipe [clear | new <name> | use <name> | show <name> | delete <name> | rename <old> <new> | export <name>] (automatic recipe creation is disabled; use /recap for session recaps)")
 	}
 }
 
@@ -115,7 +115,7 @@ func (h *Host) openRecipePanel() {
 		ShowInlineDesc:    true,
 		OpenDetailOnEnter: true,
 		SearchHint:        "Filter recipes...",
-		EmptyMessage:      "No recipes yet. Recipes are learned automatically after a few prompts, or use /recipe new <name>.",
+		EmptyMessage:      "No recipes yet. Use /recipe new <name> to save the current workspace; use /recap for a session recap.",
 		Hints:             "↑/↓ navigate · Enter details · Ctrl+U use · Ctrl+X export · Ctrl+D delete · Esc close",
 		Shortcuts: map[rune]string{
 			'u': "use",

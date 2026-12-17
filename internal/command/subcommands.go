@@ -55,6 +55,14 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "marketplace info", Description: "Show MCP server details and environment variables"},
 		{Name: "marketplace remove", Description: "Remove an installed MCP server"},
 	},
+	"pair": {
+		{Name: "pair create", Description: "Host a pairing session and create a XXXXXX-XX code"},
+		{Name: "pair join", Description: "Join a paired host with XXXXXX-XX or address#XXXXXX-XX"},
+		{Name: "pair status", Description: "Show the pairing card and connected computers"},
+		{Name: "pair cancel", Description: "Cancel an active pairing code"},
+		{Name: "pair leave", Description: "Leave this computer's remote pairing"},
+		{Name: "pair unpair", Description: "Remove a paired computer from this host"},
+	},
 	"plugin": {
 		{Name: "plugin list", Description: "List installed plugins"},
 		{Name: "plugin install", Description: "Install a plugin"},

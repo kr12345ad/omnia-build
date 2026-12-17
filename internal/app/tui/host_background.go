@@ -31,6 +31,7 @@ import (
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/setting/trust"
+	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/upgrade"
 	"github.com/genai-io/sdk-go/pkg/ai"
 	"github.com/genai-io/tui-go/term"
@@ -850,6 +851,9 @@ func (h *Host) runtimeNeedsReload() bool {
 		return true
 	}
 	if h.currentAutoMemoryConfig() != h.agentAutoMemory {
+		return true
+	}
+	if tool.RemoteSignature() != h.agentRemoteSig {
 		return true
 	}
 	return false

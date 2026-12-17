@@ -9,6 +9,7 @@ Task-oriented how-tos. For background, see [Concepts](../concepts/index.md); to 
 | [Slash commands](slash-commands.md) | Find an interactive command. |
 | [Flow](flow.md) | Write a collaboration blueprint, run it, and recover interrupted steps. |
 | [Loop scheduling](loop.md) | Schedule, inspect, and stop repeated prompts. |
+| [Remote pairing](remote-pairing.md) | Pair two computers over serverless WebRTC + Google STUN and invoke tools remotely. |
 | [Permission compatibility](claude-permission-compat.md) | Configure Claude Code-compatible permission rules. |
 | [`inspector`](inspector.md) | Replay session transcripts with `san inspector`. |
 | [`autopilot`](autopilot.md) | Configure the autopilot copilot: the `/autopilot` panel, running a mission, and the `/goal` preset. |

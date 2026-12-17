@@ -75,6 +75,7 @@ Extension surfaces:
 | `internal/plugin` | `feature` | Plugin compatibility, loading, installation, marketplace, integration. |
 | `internal/mcp` | `feature` | MCP config, client, registry, tool catalog synchronization, caller and hook integration. |
 | `internal/mcp/transport` | `feature` | MCP transport implementations. |
+| `internal/remote` | `feature` | Serverless computer pairing: `XXXXXX-XX` codes, UDP discovery, WebRTC + Google STUN data channel, persistent paired-computer records, and symmetric chunked remote tool RPC. |
 | `internal/hook` | `feature` | Hook registry, matcher, engine, executors, store. |
 
 Configuration and supporting capabilities:
@@ -84,6 +85,7 @@ Configuration and supporting capabilities:
 | `internal/setting` | `feature` | Settings loading, merge, permissions, workspace trust policy and state, operation mode, workdir, env. |
 | `internal/setting/trust` | `feature` | Collects cross-feature trust findings for entrypoints; asks settings to trust clean workspaces for the session. |
 | `internal/persona` | `feature` | Persona registry (system-prompt parts, skills, settings overlay), template, paths. |
+| `internal/snapshot` | `feature` | Per-session workspace before/after snapshots used by `/undo` and `/redo` file rollback. |
 | `internal/search` | `feature` | Search provider implementations and factory. |
 | `internal/patch` | `feature` | Line-anchored, filesystem-agnostic patch engine: anchor hashes, overlap checks, multi-file staging/rollback, CRLF/final-newline preservation. |
 | `internal/verify` | `feature` | Go-first post-patch verification: gofmt, affected-package mapping, targeted build/test, bounded diagnostics with source context. |

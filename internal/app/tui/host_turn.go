@@ -286,6 +286,7 @@ func (h *Host) ensureRuntime() error {
 	params := h.buildRuntimeParams()
 	h.agentDisabledToolsSig = h.disabledToolsSignature()
 	h.agentAutoMemory = h.currentAutoMemoryConfig()
+	h.agentRemoteSig = tool.RemoteSignature()
 	h.agentReloadPending = false
 	if h.session != nil {
 		proj := h.session.Snapshot()
@@ -744,9 +745,6 @@ func (h *Host) finishStreaming(stopErr error, result core.Result, flowOwned bool
 	h.syncGroupState()
 	h.persistSessionState()
 	h.refreshStatus()
-	if stopErr == nil {
-		h.maybeCaptureRecipe()
-	}
 	h.refreshSubscriptionUsageAfterTurn()
 	if flowOwned || h.flowMainCapturing() {
 		h.startFlowMainNode()

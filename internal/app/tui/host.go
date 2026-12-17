@@ -35,6 +35,7 @@ import (
 	"github.com/genai-io/san/internal/persona"
 	"github.com/genai-io/san/internal/plugin"
 	"github.com/genai-io/san/internal/recipe"
+	"github.com/genai-io/san/internal/remote"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/runtime/mail"
 	"github.com/genai-io/san/internal/runtime/reminder"
@@ -206,10 +207,21 @@ type Host struct {
 	activeTaskViewerBuild  func() []overlay.ListRow
 	activeMarketplacePanel *overlay.ListPanel
 	activeMarketplaceBuild func() []overlay.ListRow
+	activeRemotePanel      *overlay.ListPanel
+	activeRemoteBuild      func() []overlay.ListRow
 	subagentFocus          *subagentFocusState
 	deferredMainMail       []mail.Message
 	redoHeads              []uint64
 	redoSessionID          string
+
+	// Serverless remote pairing state
+	remoteHost        *remote.Host
+	remoteAgent       *remote.Agent
+	remoteAgentCancel context.CancelFunc
+	remoteHostPort    int      // 0 = default host port, <0 = ephemeral (tests)
+	remoteStunServers []string // nil = Google STUN default; non-nil replaces (tests)
+	remotePeerSig     string
+	agentRemoteSig    string
 }
 
 // Run initializes San's services and runs the tui-go interactive Host.
@@ -527,6 +539,7 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 			setting.TrustKey(cwd), strings.Join(untrustedFindings, "\n- ")))
 	}
 	h.refreshStatus()
+	tool.SetRemoteRouter(hostRemoteRouter{host: h})
 	return h, nil
 }
 
@@ -551,6 +564,7 @@ func (h *Host) Run(ctx context.Context) error {
 	h.autoConnectMCP()
 	h.startGroupPolling()
 	defer h.stopGroupPolling()
+	h.startRemoteOnStartup()
 	h.refreshStatus()
 	// Clear the transient startup mode hint after 5 seconds (matching original San).
 	time.AfterFunc(5*time.Second+50*time.Millisecond, func() {
@@ -573,6 +587,7 @@ func (h *Host) Run(ctx context.Context) error {
 // Close tears down background pumps, runtime, and session recording cleanly.
 func (h *Host) Close() error {
 	h.stopPumps()
+	h.closeRemote()
 	if h.mcpConnectCancel != nil {
 		h.mcpConnectCancel()
 		h.mcpConnectCancel = nil
@@ -982,6 +997,8 @@ func (h *Host) dismissOverlay() {
 	h.activeTaskViewerBuild = nil
 	h.activeMarketplacePanel = nil
 	h.activeMarketplaceBuild = nil
+	h.activeRemotePanel = nil
+	h.activeRemoteBuild = nil
 	h.activeOverlayComp = nil
 	if h.activeOverlay != nil {
 		h.activeOverlay.Hide()

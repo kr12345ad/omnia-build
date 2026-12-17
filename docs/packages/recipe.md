@@ -21,7 +21,9 @@ bound session. It has no TUI, command-registry, tool-registry or session
 package dependencies; hosts pass workspace state and evidence in.
 
 The user-facing commands live under `/recipe` (list, show, save, apply,
-rename, delete, export, import). Auto-learn is **opt-in** and off by default:
+rename, delete, export, import). Automatic recipe creation is disabled —
+recipes are created only by explicit `/recipe new` or import; sessions get
+summaries through `/recap` instead. Auto-learn is **off**:
 `SelectCapture` is a pure decision function and nothing runs in the
 background unless a host explicitly enables capture and persists the plan.
 
@@ -319,13 +321,11 @@ there is no package singleton.
 - Host wiring: `/recipe` commands are registered in the TUI and bind recipes
   through the session binding store. The TUI registers a `recipe` reminder
   provider that returns `SystemForSession`, so a bound recipe is appended as a
-  stable tail block on the next message. Auto-learn is **on by default**: once a
-  session reaches 6 user prompts (configurable with `/recipe auto <N>` or
-  `recipe.afterMessages` in settings.json; `/recipe auto off` disables it), the
-  host calls `SelectCapture` and `ApplyCapture` from the completed turn and
-  notifies the user that the recipe was learned. The preference persists in
-  user settings. Subagent/child sessions are skipped, a session captures at most
-  one recipe, and a manually bound recipe suppresses automatic capture.
+  stable tail block on the next message. Automatic recipe creation is disabled
+  in the host: recipes are created only by explicit `/recipe new` or import.
+  `/recipe auto` reports that auto-learn is off, and completed turns do not call
+  `SelectCapture`/`ApplyCapture`. Session summaries remain available through
+  `/recap` and automatic away-time recaps.
   Remaining work: a profile/notes editor and model-assisted profile refinement.
 
 ## Tests
