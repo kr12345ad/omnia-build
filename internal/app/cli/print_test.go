@@ -65,6 +65,29 @@ func TestPrintUsesEffectiveToolAndPermissionSettings(t *testing.T) {
 	}
 }
 
+func TestPrintPermissionModeReachesThePolicy(t *testing.T) {
+	cwd := t.TempDir()
+	write := map[string]any{"file_path": filepath.Join(cwd, "out.txt"), "content": "x"}
+	normal, err := buildPrintParams(cwd, "", setting.ModeNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := normal.PermissionRules("Write", write); got.Decision == perm.Permit {
+		t.Fatalf("headless normal mode should not permit Write: %+v", got)
+	}
+	bypass, err := buildPrintParams(cwd, "", setting.ModeBypassPermissions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bypass.PermissionRules("Write", write); got.Decision != perm.Permit {
+		t.Fatalf("bypassPermissions should permit Write: %+v", got)
+	}
+	// The circuit breaker still holds in every mode.
+	if got := bypass.PermissionRules("Bash", map[string]any{"command": "rm -rf /"}); got.Decision == perm.Permit {
+		t.Fatalf("bypass mode permitted a root removal: %+v", got)
+	}
+}
+
 func TestPrintMemoryWritesAreNotPrivileged(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	params, err := buildPrintParams(t.TempDir(), "", setting.ModeNormal)
