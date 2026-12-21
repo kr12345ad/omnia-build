@@ -58,7 +58,7 @@ func init() {
 	rootCmd.Flags().StringVar(&cliOpts.tuiMode, "tui-mode", "fullscreen", "Screen mode for the interactive TUI (fullscreen or inline)")
 	rootCmd.PersistentFlags().StringVar(&cliOpts.pluginDir, "plugin-dir", "", "Load plugins from a specific directory")
 	rootCmd.Flags().StringVar(&cliOpts.persona, "persona", "", "Activate a persona on startup")
-	rootCmd.Flags().StringVar(&cliOpts.permissionMode, "permission-mode", "", "Permission mode for this run (normal, accept-edits, autopilot, bypassPermissions, read-only)")
+	rootCmd.PersistentFlags().StringVar(&cliOpts.permissionMode, "permission-mode", "", "Permission mode for this run (normal, accept-edits, autopilot, bypassPermissions, read-only)")
 
 	// Register flags on version subcommand
 	versionCmd.Flags().Bool("json", false, "Output version information in JSON format")
