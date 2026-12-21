@@ -77,3 +77,46 @@ remote routing is completely inactive. Session-local tools (`Agent`, `Skill`,
 Tool calls are chunked over the data channel so large outputs round-trip
 safely. Permissions are still requested on the computer running the agent; file
 relative paths resolve against the paired computer's working directory.
+
+## Remote control: approvals, prompts, and status
+
+Pairing is bidirectional beyond tool calls: the paired computer can act as a
+remote control for the agent running in Omnia Build. All of it travels over the
+same direct WebRTC data channel and is authenticated by the same paired token;
+there is no relay, account, or extra endpoint.
+
+- **Approvals.** When a tool call is waiting for approval, Omnia Build
+  broadcasts `permission.request` with the tool name, a short argument preview,
+  the permission ID, and an optional expiry. `omnia serve` prints each pending
+  request (tool, preview, ID) and accepts:
+  - `y` / `n` / `a` to allow once, deny, or allow this tool for the session;
+  - `y 2`, `n <id>`, or `a <prefix>` to answer a specific request when several
+    are pending (a 1-based number, full ID, or unique ID prefix all work);
+  - any other line as a text prompt sent to the agent.
+
+  A paired Omnia Build TUI shows the same request as a normal docked approval
+  prompt and answers it with the usual keys. When the prompt is answered
+  locally, cancelled, or expires, `permission.resolved` clears it everywhere
+  else. `expires` is advisory: an answer for an expired ID is ignored.
+
+- **Prompts.** Free text typed on the paired computer is sent as
+  `prompt.submit`. Omnia Build feeds it through the normal input path: it
+  starts a turn when idle and queues as a follow-up while a turn is streaming.
+  It is text only and can never start a tool call directly; the agent still
+  runs the prompt through the usual hooks, permissions, and model loop.
+
+- **Status.** `turn.status` reports `running`, `done`, or `failed` (with a
+  short summary) so the paired computer can show progress and completion.
+
+Remote answers never bypass policy. A request is broadcast only after the
+agent already decided to ask a human, so a remote allow is just an answer to
+that prompt. Deny rules, the root/home-removal circuit breaker, and other
+human-only confirmations keep their normal precedence, and a remote "always
+allow" is limited to the session (and degrades to allow-once on once-only
+prompts). Only connected, paired computers can send responses; IDs that are
+unknown, already answered, or expired are ignored.
+
+When stdin is not a terminal, `omnia serve` only prints status and pending
+requests; it does not read approvals or prompts. Attachments and slash-command
+completion are not available from the remote side, and a remote prompt is
+plain text.

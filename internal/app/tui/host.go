@@ -225,6 +225,12 @@ type Host struct {
 	remoteStunServers []string // nil = Google STUN default; non-nil replaces (tests)
 	remotePeerSig     string
 	agentRemoteSig    string
+
+	// Remote-control bridge state (UI goroutine owned)
+	remotePerms           map[string]*remotePendingPermission
+	remotePermSeq         uint64
+	remoteApprovalPrompts map[string]*overlay.Approval
+	remoteControlOverride []remote.ControlPeer // test seam; nil uses remoteHost/remoteAgent
 }
 
 // Run initializes San's services and runs the tui-go interactive Host.
@@ -432,6 +438,8 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		recipeAfterMessages:   recipeAfterMessages,
 		recipeCaptured:        make(map[string]bool),
 		subagentNotices:       make(map[string]*chat.Notice),
+		remotePerms:           make(map[string]*remotePendingPermission),
+		remoteApprovalPrompts: make(map[string]*overlay.Approval),
 	}
 	if bindings, err := recipe.NewDefaultBindingStore(); err == nil {
 		h.recipeBindings = bindings

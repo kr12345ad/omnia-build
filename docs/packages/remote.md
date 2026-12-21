@@ -33,6 +33,14 @@ account is required.
   `Computers`, `CallTool`, `RemoteComputers`, and `RemoteCall`. Tool requests
   and results are chunked JSON over a data channel labeled `omnia`. Results
   round-trip the core `toolresult.ToolResult` fields.
+- The same envelope carries remote-control messages: `permission.request`,
+  `permission.response`, `permission.resolved`, `turn.status`, and
+  `prompt.submit`. `HostOptions.Control` / `AgentOptions.Control` receive them;
+  `BroadcastPermissionRequest`, `BroadcastPermissionResponse`,
+  `BroadcastPermissionResolved`, `BroadcastTurnStatus`, and
+  `BroadcastPromptSubmit` send them to every connected peer (the `ControlPeer`
+  interface). Pairing is re-checked before a message is dispatched, and
+  malformed messages are dropped.
 - `DefaultToolExecutor` runs allowlisted local workspace tools (`Read`, `LSP`,
   `WebFetch`, `WebSearch`, `Edit`, `Write`, `Patch`, `Bash`/`PowerShell`) in the
   peer's working directory. Session-only tools (`Agent`, `AgentStop`,
@@ -46,9 +54,13 @@ account is required.
 - TUI: `/pair` (alias `/remote`) opens the pairing card asking for a code;
   `create`, `join`, `status`, `cancel`, `leave`, and `unpair` subcommands are
   also available. The joining computer runs its remote Agent from the TUI card.
+  Pending approvals are offered to paired computers, remote answers resolve the
+  same prompt a local key press would, and prompts/status from the other side
+  feed the normal input and notice paths.
 - CLI: `omnia serve` is the only new command. It runs the headless pairing host
   and prints a single-use `XXXXXX-XX` pairing code (plus `address#code`) to the
-  terminal.
+  terminal. On a terminal it also prints pending approvals and accepts
+  `y`/`n`/`a` answers plus free-text prompts; otherwise it only prints status.
 
 ## Tests
 
@@ -57,5 +69,10 @@ internal/remote/pairing_test.go      — code format/normalization, manager life
 internal/remote/discovery_test.go    — probe hash and HMAC discovery helpers.
 internal/remote/host_agent_test.go   — WebRTC loopback pairing, symmetric tool RPC,
                                        chunking, token reconnect, unpair.
+internal/remote/control_test.go      — control message round-trip, validation, host/agent
+                                       bridge, unpaired-sender rejection.
 internal/tool/remote_test.go         — schema activation and tool adapter routing.
+internal/app/entry/remote_console_test.go — serve input parsing, approvals, prompts, expiry.
+internal/app/tui/host_remote_control_test.go — approval broadcast/resolve, stale and expired
+                                       IDs, prompt submit, remote approval UI.
 ```
