@@ -13,6 +13,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/persona` | Switch the active persona (alias: `/identity`) |
 | `/clear` | Clear chat history |
 | `/undo` | Revert the last user turn, the messages after it, and the file changes made by its tool calls, showing how many messages were reverted above the input bar |
+| `/changes` | Review pending Git changes hunk by hunk in a card: Enter shows a hunk's diff, Ctrl+A stages the hunk, Ctrl+R reverts it in the working tree, Ctrl+X discards the whole file, Ctrl+G commits staged hunks; `/changes diff` prints the diff and `/changes commit <message>` commits directly |
 | `/redo` | Restore the last undone turn, its messages, and its reverted file changes (repeatable for multiple undos) |
 | `/tree` | Browse and switch branches in this session (`/tree label <name>` \| `clear` bookmarks the current head) |
 | `/fork` | Fork the active branch into a new independent session |

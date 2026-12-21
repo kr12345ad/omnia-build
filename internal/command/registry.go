@@ -38,6 +38,7 @@ func builtinCommands() []Info {
 		{Name: "providers", Description: "Browse provider connections and credential status", Group: "Model & context"},
 		{Name: "clear", Description: "Clear chat history", Group: "Session"},
 		{Name: "undo", Description: "Revert the last user turn, its messages, and its file changes", Group: "Session"},
+		{Name: "changes", Description: "Review pending changes hunk by hunk: accept, revert, or commit", Group: "Session"},
 		{Name: "redo", Description: "Restore the last undone turn, its messages, and its file changes", Group: "Session"},
 		{Name: "tree", Description: "Browse and switch branches in this session (/tree label <name>)", Group: "Session"},
 		{Name: "fork", Description: "Fork current conversation into a new session", Group: "Session"},
