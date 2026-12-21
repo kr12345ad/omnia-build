@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -19,6 +20,9 @@ type Store struct {
 	workspace  string
 	memory     *memoryStore
 	closed     atomic.Bool
+
+	searchMu    sync.Mutex
+	searchCache *searchCache // extracted content-search text, keyed by events file stamp
 }
 
 // OpenStore identifies the project containing startDir and opens its store.

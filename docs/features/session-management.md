@@ -142,6 +142,18 @@ To reconstruct any historical `inference.start` at `seq = S`: standalone calls
 read `blobs/<digest>`; conversation calls run `SnapshotAt(Parent(S))` plus
 `conversation.append` and `ai.Repair`, even on abandoned branches.
 
+### Searching a conversation by content
+
+`/resume` filters live as you type. A non-empty query also runs
+`Store.SearchSessions` over this project's persisted records: matching is
+case-insensitive, whitespace-separated tokens are ANDed, and text comes from
+user/assistant messages, tool names and inputs (including file paths), tool
+results, and branch/compaction summaries. Rows show a short excerpt around
+each match and are ordered by match quality, then recency. Scans stream the
+event log one batch at a time, skip unreadable or corrupt sessions, stop on
+context cancellation, and cache extracted text by the events file's size and
+modification time so retyping does not rescan unchanged sessions.
+
 ---
 
 ## Round-Trip Branching: What the LLM Sees at Each Step
