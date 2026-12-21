@@ -20,7 +20,7 @@ func TestContinuationGates(t *testing.T) {
 	}{
 		{"last available", running, true, true, 2, 1, 2, core.StopMaxSteps, Decide, Decide, true},
 		{"exact cap", running, true, true, 2, 2, 0, core.StopEndTurn, BudgetHandback, Pause, false},
-		{"over default cap", running, true, true, 0, setting.AutoPilotDefaultMaxContinuations + 1, 0, core.StopEndTurn, BudgetHandback, Pause, false},
+		{"unset cap keeps going", running, true, true, 0, 500, 0, core.StopEndTurn, Decide, Decide, true},
 		{"unlimited but out of retries", running, true, true, -1, 100, 3, core.StopEndTurn, Decide, Pause, true},
 		{"unknown stop before budget", running, true, true, 1, 1, 0, "unknown", Pause, Pause, false},
 		{"steer disabled before budget", running, true, false, 1, 1, 0, core.StopEndTurn, Pause, Ignore, false},

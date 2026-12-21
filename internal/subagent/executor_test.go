@@ -1064,7 +1064,7 @@ func formatToolActivity(toolName string, params map[string]any) string {
 // workspace. deny_tools still blocks it, and an explicit allow_tools list is
 // honored as written (leave SendMessage out to silence a worker). Spawning is
 // depth-limited in childPermission: Agent/AgentStop are available below
-// tool.MaxSubagentDepth and denied at the limit; Cron stays parent-only.
+// at any nesting depth; Cron stays parent-only.
 func subagentPermissionFunc(mode PermissionMode, allowRules, denyRules ToolList) perm.PermissionFunc {
 	return subagentPermissionFuncWithPrompt(mode, allowRules, denyRules, nil)
 }

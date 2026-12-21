@@ -24,7 +24,7 @@ type Blueprint struct {
 	Source      string // Exact original document, retained for checkpoint persistence.
 	Name        string
 	Description string
-	MaxParallel int
+	MaxParallel int     // concurrent steps; 0 means every ready step runs at once
 	Nodes       []*Node // in definition order, loop bodies unrolled
 	Edges       []Edge
 	Loops       []Loop
@@ -87,8 +87,6 @@ func (n *Node) Upstream() []Edge { return n.upstream }
 // Downstream returns the edges out of the node.
 func (n *Node) Downstream() []Edge { return n.downstream }
 
-const defaultMaxParallel = 4
-
 // maxRounds caps a back edge's xN. An evaluator-optimizer loop that has not
 // converged in ten rounds will not converge in a hundred; the cap exists so
 // that the worst case stays something a person can be asked to approve.
@@ -112,7 +110,7 @@ var (
 // per graph node and vice versa, no cycle, templates referencing only
 // connected upstreams. Every problem found is reported at once.
 func Parse(src string) (*Blueprint, error) {
-	b := &Blueprint{Source: src, MaxParallel: defaultMaxParallel, byID: map[string]*Node{}}
+	b := &Blueprint{Source: src, byID: map[string]*Node{}}
 
 	body, err := b.parseFrontmatter(src)
 	if err != nil {
@@ -156,8 +154,8 @@ func (b *Blueprint) parseFrontmatter(src string) (string, error) {
 	}
 	b.Name, b.Description = fm.Name, fm.Description
 	if fm.MaxParallel != nil {
-		if *fm.MaxParallel < 1 {
-			return "", fmt.Errorf("max_parallel must be at least 1")
+		if *fm.MaxParallel < 0 {
+			return "", fmt.Errorf("max_parallel must be 0 (unlimited) or more")
 		}
 		b.MaxParallel = *fm.MaxParallel
 	}

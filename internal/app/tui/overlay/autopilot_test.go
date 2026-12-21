@@ -93,30 +93,29 @@ func TestAutopilotDrivingModeAndAdvanceMissionLadder(t *testing.T) {
 	if !strings.Contains(got, "while you drive") || strings.Contains(got, "shift+tab to drive") {
 		t.Fatalf("expected driving-mode labels, got:\n%s", got)
 	}
-	if !strings.Contains(got, "20-turn limit") {
-		t.Fatalf("expected default 20-turn limit for Advance mission:\n%s", got)
+	if !strings.Contains(got, "no limit") {
+		t.Fatalf("expected no default turn limit for Advance mission:\n%s", got)
 	}
 
 	// Navigate down to Advance mission (Suggest -> Mission -> System -> Model -> Review -> Shell -> Answer -> Advance = 7 downs).
 	for range 7 {
 		p.HandleKey(term.KeyEvent{Code: term.KeyDown})
 	}
-	// Toggle Advance mission on and step continuation limit up (20 -> 50 -> 100 -> no limit).
+	// Toggle Advance mission on, then step the limit down twice (no limit -> 100 -> 50).
 	p.HandleKey(term.KeyEvent{Code: term.KeyEnter})
-	p.HandleKey(term.KeyEvent{Code: term.KeyRight})
-	p.HandleKey(term.KeyEvent{Code: term.KeyRight})
-	p.HandleKey(term.KeyEvent{Code: term.KeyRight})
+	p.HandleKey(term.KeyEvent{Code: term.KeyLeft})
+	p.HandleKey(term.KeyEvent{Code: term.KeyLeft})
 
 	after := renderPlain(p, 102, 36)
-	if !strings.Contains(after, "no limit") {
-		t.Fatalf("expected no limit after stepping right to end of ladder:\n%s", after)
+	if !strings.Contains(after, "50-turn limit") {
+		t.Fatalf("expected 50-turn limit after stepping down the ladder:\n%s", after)
 	}
 
 	p.HandleKey(term.KeyEvent{Code: term.KeyEscape})
 	if !savedCalled || !closed {
 		t.Fatalf("expected Esc to save (%v) and close (%v)", savedCalled, closed)
 	}
-	if !saved.Steers.TurnEnd || !saved.ContinuationsUnlimited() {
+	if !saved.Steers.TurnEnd || saved.MaxContinuations != 50 {
 		t.Fatalf("unexpected saved config: TurnEnd=%v MaxContinuations=%d", saved.Steers.TurnEnd, saved.MaxContinuations)
 	}
 }

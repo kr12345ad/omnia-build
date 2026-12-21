@@ -152,7 +152,11 @@ func (s *Scheduler) Preview(name string, width int) (string, error) {
 	if turns == 1 {
 		unit = "turn"
 	}
-	preview := fmt.Sprintf("Preview only · up to %d %s · max %d parallel\n\n%s", turns, unit, b.MaxParallel, b.CompactProgressView(nil, width))
+	parallel := ""
+	if b.MaxParallel > 0 {
+		parallel = fmt.Sprintf(" · max %d parallel", b.MaxParallel)
+	}
+	preview := fmt.Sprintf("Preview only · up to %d %s%s\n\n%s", turns, unit, parallel, b.CompactProgressView(nil, width))
 	if b.Description != "" {
 		preview += "\nAbout: " + ansi.Truncate(b.Description, max(8, width-7), "…")
 	}

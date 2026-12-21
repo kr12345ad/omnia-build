@@ -287,7 +287,7 @@ func apFlip(ptr **bool, current bool) {
 func apStepContinuations(p *Autopilot, step int) {
 	cur := p.snap.MaxContinuations
 	if cur == 0 {
-		cur = setting.AutoPilotDefaultMaxContinuations
+		cur = setting.AutoPilotUnlimitedContinuations
 	}
 	rank := func(v int) int {
 		if v < 0 {

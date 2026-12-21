@@ -516,9 +516,13 @@ func (v *FlowView) renderLimits() string {
 		return "Fix the source to inspect execution limits."
 	}
 	turns, bounds := v.plan.Bounds()
+	parallel := "All ready steps may run at once; dependencies still determine their order."
+	if v.plan.MaxParallel > 0 {
+		parallel = "At most " + widgets.Plural(v.plan.MaxParallel, "step") + " running at once; dependencies still determine their order."
+	}
 	lines := []string{
 		"At most " + widgets.Plural(turns, "step execution") + ". Each may use multiple model calls and tools.",
-		"At most " + widgets.Plural(v.plan.MaxParallel, "step") + " running at once; dependencies still determine their order.",
+		parallel,
 		"",
 		"Subagent steps start in fresh contexts; main steps use the current conversation. Run inputs and referenced step answers are inserted into their instructions.",
 	}

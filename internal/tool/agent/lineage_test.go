@@ -22,11 +22,11 @@ func TestAgentToolNestedLineageAndDepthLimit(t *testing.T) {
 		t.Fatalf("nested request = depth %d parent %q; want 2 / parent-task", executor.runReq.Depth, executor.runReq.ParentAgentTaskID)
 	}
 
-	over := tool.WithAgentLineage(context.Background(), tool.AgentLineage{TaskID: "deep", Depth: tool.MaxSubagentDepth})
-	if res := agentTool.Execute(over, map[string]any{"description": "too deep", "prompt": "nope"}, "."); res.Success || !strings.Contains(res.Error, "nesting limit") {
-		t.Fatalf("depth limit Execute = %+v", res)
+	deep := tool.WithAgentLineage(context.Background(), tool.AgentLineage{TaskID: "deep", Depth: 100})
+	if res := agentTool.Execute(deep, map[string]any{"description": "nested deep", "prompt": "keep going"}, "."); !res.Success {
+		t.Fatalf("deep Execute = %+v", res)
 	}
-	if _, err := agentTool.PreparePermission(over, map[string]any{"prompt": "nope"}, "."); err == nil || !strings.Contains(err.Error(), "nesting limit") {
-		t.Fatalf("depth limit PreparePermission = %v", err)
+	if executor.runReq.Depth != 101 {
+		t.Fatalf("deep request depth = %d, want 101", executor.runReq.Depth)
 	}
 }

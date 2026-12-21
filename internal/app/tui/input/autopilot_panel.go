@@ -356,7 +356,7 @@ var continuationLadder = []int{5, 10, 20, 50, 100, setting.AutoPilotUnlimitedCon
 func stepContinuations(p *AutopilotSelector, step int) {
 	cur := p.snap.MaxContinuations
 	if cur == 0 {
-		cur = setting.AutoPilotDefaultMaxContinuations
+		cur = setting.AutoPilotUnlimitedContinuations
 	}
 	// No limit ranks after every finite cap.
 	rank := func(v int) int {

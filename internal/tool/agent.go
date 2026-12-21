@@ -20,11 +20,6 @@ type messagesGetterKey struct{}
 // so SendMessage can stamp the sender. Empty for the main conversation.
 type agentIDKey struct{}
 
-// MaxSubagentDepth bounds nested delegation: main's direct workers are depth
-// 1, their workers are depth 2, up to this depth. At the limit the Agent and
-// AgentStop tools are hidden and denied so recursion terminates.
-const MaxSubagentDepth = 3
-
 // AgentLineage identifies the subagent whose tools are executing, for nested
 // delegation. Main has no lineage.
 type AgentLineage struct {

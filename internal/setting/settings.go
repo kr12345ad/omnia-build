@@ -236,20 +236,16 @@ func (a AutoPilotSettings) ActiveMission() string {
 	return strings.TrimSpace(a.Mission)
 }
 
-// AutoPilotDefaultMaxContinuations bounds TurnEnd auto-continuation when the
-// config leaves maxContinuations unset — the single source of truth shared by
-// the runtime driver and the /autopilot panel's default display.
-const AutoPilotDefaultMaxContinuations = 20
-
-// AutoPilotUnlimitedContinuations is the maxContinuations value that lifts the
-// cap entirely: the copilot drives until the mission is done or it decides the
+// AutoPilotUnlimitedContinuations is the maxContinuations value that marks the
+// cap as lifted: the copilot drives until the mission is done or it decides the
 // run needs a human, rather than until it runs out of turns. For a long
 // unattended run the cap is the wrong stopping rule — it fires on a step count
 // that has nothing to do with whether the work is finished.
 const AutoPilotUnlimitedContinuations = -1
 
-// ContinuationsUnlimited reports whether auto-continuation is uncapped.
-func (a AutoPilotSettings) ContinuationsUnlimited() bool { return a.MaxContinuations < 0 }
+// ContinuationsUnlimited reports whether auto-continuation is uncapped. An
+// unset value (0) means uncapped: there is no default turn limit.
+func (a AutoPilotSettings) ContinuationsUnlimited() bool { return a.MaxContinuations <= 0 }
 
 // EngageDriving switches on every steer that lets the copilot act without the
 // human and lifts the continuation cap — the configuration behind /goal, where
@@ -263,13 +259,12 @@ func (a *AutoPilotSettings) EngageDriving() {
 	a.MaxContinuations = AutoPilotUnlimitedContinuations
 }
 
-// ResolvedMaxContinuations returns the configured continuation cap, or the
-// default when unset. Meaningless when ContinuationsUnlimited — check that
-// first; it returns the default so a caller that forgets still gets a sane
-// number rather than a negative one.
+// ResolvedMaxContinuations returns the configured continuation cap.
+// Meaningless when ContinuationsUnlimited — check that first; it returns the
+// unlimited sentinel so a caller that forgets cannot print a finite budget.
 func (a AutoPilotSettings) ResolvedMaxContinuations() int {
 	if a.MaxContinuations <= 0 {
-		return AutoPilotDefaultMaxContinuations
+		return AutoPilotUnlimitedContinuations
 	}
 	return a.MaxContinuations
 }

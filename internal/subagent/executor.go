@@ -508,9 +508,6 @@ func (e *Executor) RunBackground(req tool.AgentExecRequest) (*task.AgentTask, er
 }
 
 func (e *Executor) validateRequest(req tool.AgentExecRequest) error {
-	if req.Depth > tool.MaxSubagentDepth {
-		return fmt.Errorf("subagent nesting limit reached (max depth %d)", tool.MaxSubagentDepth)
-	}
 	if req.ResumeTaskID != "" && (req.AllowTools != nil || req.DenyTools != nil) {
 		return fmt.Errorf("cannot replace a continuing worker's pinned tools")
 	}
@@ -640,7 +637,7 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 		}
 	}
 
-	schemas := e.workerSchemas(rc.config, rc.permMode, rc.ceiling, run.req.Depth)
+	schemas := e.workerSchemas(rc.config, rc.permMode, rc.ceiling)
 	brief := rc.brief
 	brief.ToolConstraints = effectiveToolConstraints(rc.config, rc.permMode, schemas)
 	brief.ToolGuidance = fileReadToolGuidance(schemas, rc.permMode)
@@ -749,7 +746,7 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 	run.recorder = recorder
 	permissionGate := tool.HookedPermission(run.hooks, childPermission{available: func(name string) bool {
 		return slices.ContainsFunc(schemas, func(s core.ToolSchema) bool { return s.Name == name }) && within(e.parentCeiling(), name) && !e.disabledToolsSnapshot()[name]
-	}, source: run.interactionSource, child: run.recording, config: rc.config, mode: rc.permMode, parent: e.permissionResolver, background: run.req.Background, depth: run.req.Depth}, recorder.RecordPermission)
+	}, source: run.interactionSource, child: run.recording, config: rc.config, mode: rc.permMode, parent: e.permissionResolver, background: run.req.Background}, recorder.RecordPermission)
 	gate := core.Gates(activity(onToolExec), func(ctx context.Context, call sdkagent.PreToolContext) (sdkagent.Decision, error) {
 		if e.toolContext != nil {
 			ctx = e.toolContext(ctx, rc.config.SourceFile)

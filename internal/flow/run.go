@@ -139,9 +139,9 @@ func (r *Result) Failures(b *Blueprint) []string {
 // Failed reports whether the run failed, by the same rule Failures lists.
 func (r *Result) Failed(b *Blueprint) bool { return len(r.Failures(b)) > 0 }
 
-// Run executes the graph: a node starts once every upstream has settled, at
-// most MaxParallel run at once, and cancelling ctx stops what has not started
-// while keeping what has finished.
+// Run executes the graph: a node starts once every upstream has settled,
+// MaxParallel (when set) bounds how many run at once, and cancelling ctx stops
+// what has not started while keeping what has finished.
 func Run(ctx context.Context, b *Blueprint, runner NodeRunner, opts Options) *Result {
 	start := time.Now()
 	ctx, cancel := context.WithCancel(ctx)
@@ -158,7 +158,10 @@ func Run(ctx context.Context, b *Blueprint, runner NodeRunner, opts Options) *Re
 	for _, n := range b.Nodes {
 		slots[n.ID] = &slot{done: make(chan struct{}), res: NodeResult{Status: StatusPending}}
 	}
-	sem := make(chan struct{}, max(b.MaxParallel, 1))
+	var sem chan struct{}
+	if b.MaxParallel > 0 {
+		sem = make(chan struct{}, b.MaxParallel)
+	}
 
 	var wg sync.WaitGroup
 	for _, n := range b.Nodes {
@@ -443,12 +446,14 @@ func (b *Blueprint) executeCheckpoint(ctx context.Context, n *Node, scope map[st
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		select {
-		case sem <- struct{}{}:
-		case <-ctx.Done():
-			return "", ctx.Err()
+		if sem != nil {
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
+			defer func() { <-sem }()
 		}
-		defer func() { <-sem }()
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}

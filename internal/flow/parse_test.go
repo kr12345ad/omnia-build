@@ -59,9 +59,13 @@ model: opus
 Merge: {{sec}} {{threat}} {{quick}} {{perf}} {{tests}}
 `
 
-func TestParseMaxParallelZero(t *testing.T) {
-	if _, err := Parse(strings.Replace(releaseCheck, "max_parallel: 3", "max_parallel: 0", 1)); err == nil {
-		t.Fatal("accepted max_parallel: 0")
+func TestParseMaxParallelZeroMeansUnlimited(t *testing.T) {
+	b, err := Parse(strings.Replace(releaseCheck, "max_parallel: 3", "max_parallel: 0", 1))
+	if err != nil {
+		t.Fatalf("max_parallel: 0 should mean unlimited: %v", err)
+	}
+	if b.MaxParallel != 0 {
+		t.Fatalf("max_parallel = %d, want 0 (unlimited)", b.MaxParallel)
 	}
 }
 
@@ -117,7 +121,7 @@ func TestParseMinimalDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if w.MaxParallel != defaultMaxParallel || len(w.Nodes) != 1 || len(w.Edges) != 0 {
+	if w.MaxParallel != 0 || len(w.Nodes) != 1 || len(w.Edges) != 0 {
 		t.Fatalf("w = %+v", w)
 	}
 }

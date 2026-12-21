@@ -59,9 +59,6 @@ func (t *AgentTool) PreparePermission(ctx context.Context, params map[string]any
 		return nil, err
 	}
 	depth, parentAgentTaskID := agentLaunchLineage(ctx)
-	if depth > tool.MaxSubagentDepth {
-		return nil, fmt.Errorf("subagent nesting limit reached (max depth %d)", tool.MaxSubagentDepth)
-	}
 
 	allowTools, denyTools, err := parseAgentTools(params)
 	if err != nil {
@@ -169,8 +166,8 @@ func (t *AgentTool) Execute(ctx context.Context, params map[string]any, cwd stri
 }
 
 // execute is the internal implementation shared by main and nested
-// subagents. Depth is derived from the caller's lineage and capped at
-// tool.MaxSubagentDepth; at the limit the tool is removed and denied.
+// subagents. Depth is derived from the caller's lineage and recorded for the
+// task tree; nested delegation has no fixed depth cap.
 func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd string) toolresult.ToolResult {
 	start := time.Now()
 
@@ -192,9 +189,6 @@ func (t *AgentTool) execute(ctx context.Context, params map[string]any, cwd stri
 		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
 	depth, parentAgentTaskID := agentLaunchLineage(ctx)
-	if depth > tool.MaxSubagentDepth {
-		return toolresult.NewErrorResult(t.Name(), fmt.Sprintf("subagent nesting limit reached (max depth %d)", tool.MaxSubagentDepth))
-	}
 
 	var onActivity tool.ActivityFunc
 	if cb, ok := params["_onActivity"].(tool.ActivityFunc); ok {

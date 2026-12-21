@@ -10,8 +10,7 @@ import (
 // Subagents never get these regardless of their allow list. Cron is
 // parent-only because scheduling creates state that outlives the worker and
 // belongs to the session owner. Agent and AgentStop are available to workers
-// below MaxSubagentDepth so subagents can form a tree; the executor narrows
-// them at the depth limit.
+// so subagents can form a tree of any depth.
 var parentOnlyTools = map[string]bool{
 	ToolCron: true,
 }

@@ -92,15 +92,14 @@ func TestAutoPilotSteersRoundTrip(t *testing.T) {
 	}
 }
 
-// An unset cap falls back to the default, a negative one lifts it entirely, and
-// either survives a settings round trip — an uncapped run is the whole point of
-// leaving autopilot unattended.
+// There is no default cap: unset and explicit unlimited both mean the copilot
+// drives until the mission is done, and the value survives a settings round trip.
 func TestAutoPilotContinuationBudget(t *testing.T) {
-	if got := (AutoPilotSettings{}).ResolvedMaxContinuations(); got != AutoPilotDefaultMaxContinuations {
-		t.Errorf("unset cap = %d, want the default %d", got, AutoPilotDefaultMaxContinuations)
+	if got := (AutoPilotSettings{}).ResolvedMaxContinuations(); got != AutoPilotUnlimitedContinuations {
+		t.Errorf("unset cap = %d, want unlimited", got)
 	}
-	if (AutoPilotSettings{}).ContinuationsUnlimited() {
-		t.Error("unset cap should be bounded")
+	if !(AutoPilotSettings{}).ContinuationsUnlimited() {
+		t.Error("unset cap should be unlimited")
 	}
 	if !(AutoPilotSettings{MaxContinuations: AutoPilotUnlimitedContinuations}).ContinuationsUnlimited() {
 		t.Error("negative cap should read as unlimited")

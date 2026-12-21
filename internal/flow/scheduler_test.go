@@ -467,8 +467,8 @@ func TestFlowSchedulerNameErrors(t *testing.T) {
 
 func TestSavedPreviewTurnCount(t *testing.T) {
 	for _, tc := range []struct{ graph, steps, want string }{
-		{"a", "## a\nWrite notes\n", "up to 1 turn ·"},
-		{"a --> b", "## a\nWrite notes\n## b\nReview notes\n", "up to 2 turns ·"},
+		{"a", "## a\nWrite notes\n", "up to 1 turn\n"},
+		{"a --> b", "## a\nWrite notes\n## b\nReview notes\n", "up to 2 turns\n"},
 	} {
 		dir := t.TempDir()
 		source := "```mermaid\nflowchart LR\n" + tc.graph + "\n```\n" + tc.steps
