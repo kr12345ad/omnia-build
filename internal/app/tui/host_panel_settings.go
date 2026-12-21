@@ -245,6 +245,16 @@ func (h *Host) openSettingsPanel() {
 							_ = h.settings.Reload(h.cwd)
 						}
 					}),
+				boolSetting("notifications", "Notifications", "Desktop alerts for long turns, approvals, and missions.",
+					func() bool { return h.notificationConfig().Enabled() },
+					func() {
+						if h.settings == nil {
+							return
+						}
+						on := !h.notificationConfig().Enabled()
+						_ = setting.SaveNotificationsEnabled(h.cwd, setting.ScopeUser, on)
+						_ = h.settings.Reload(h.cwd)
+					}),
 			},
 		},
 		{

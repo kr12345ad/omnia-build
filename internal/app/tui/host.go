@@ -62,6 +62,9 @@ type Options struct {
 	Mode          tui.Mode
 	Terminal      term.Terminal       // nil uses term.NewTTY()
 	ImageProtocol *ansi.ImageProtocol // nil auto-detects on TTY (respecting SAN_IMAGE_PROTOCOL)
+	// Notifier overrides the desktop notifier; nil uses the platform one when
+	// notifications are allowed (tests inject a fake).
+	Notifier Notifier
 }
 
 // Host is the single-owner interactive TUI host that wires San's runtime,
@@ -222,6 +225,11 @@ type Host struct {
 	remoteStunServers []string // nil = Google STUN default; non-nil replaces (tests)
 	remotePeerSig     string
 	agentRemoteSig    string
+
+	// Desktop notification state
+	notifier      Notifier
+	turnStartedAt time.Time
+	lastNotifyAt  map[notifyKind]time.Time
 }
 
 // Run initializes San's services and runs the tui-go interactive Host.
@@ -429,6 +437,8 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		recipeAfterMessages:   recipeAfterMessages,
 		recipeCaptured:        make(map[string]bool),
 		subagentNotices:       make(map[string]*chat.Notice),
+		notifier:              hostNotifier(opts),
+		lastNotifyAt:          make(map[notifyKind]time.Time),
 	}
 	if bindings, err := recipe.NewDefaultBindingStore(); err == nil {
 		h.recipeBindings = bindings

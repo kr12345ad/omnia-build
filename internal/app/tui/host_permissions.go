@@ -79,6 +79,7 @@ func (h *Host) showApprovalNow(req *runtime.PermGateRequest) {
 	if tc, ok := h.activeTools[req.ToolCallID]; ok {
 		tc.SetAwaitingApproval(true)
 	}
+	h.approvalNotification(view.ToolName, view.Description)
 
 	rawInput, _ := json.Marshal(req.Input)
 	asked := perm.Asked{
@@ -195,6 +196,7 @@ func (h *Host) requestWorkerApproval(ctx context.Context, taskID string, view *p
 				}
 				return
 			}
+			h.approvalNotification(view.ToolName, view.Description)
 			var prompt *overlay.Approval
 			prompt = overlay.NewApproval(view, func(choice overlay.ApprovalChoice) {
 				if taskID != "" {

@@ -150,7 +150,8 @@ registration itself does not grant trust or restore historical authorizations.
   "contextBar": true,
   "thinkingDisplay": "collapsed",
   "bashPreviewLines": 3,
-  "agentPreviewLines": 3
+  "agentPreviewLines": 3,
+  "notifications": { "turnEnd": true, "approval": true, "mission": true, "minSeconds": 30 }
 }
 ```
 
@@ -174,6 +175,30 @@ compact background tracker. Set it in `/settings` → Appearance → AGENT OUTPU
 Agent preview; Left / Right adjusts the count and Enter saves to
 `~/.san/settings.json`. Changes affect subsequent rendering, not already-committed
 native scrollback.
+
+### `notifications`
+
+Native desktop notifications for work that finishes while you are away. Every
+kind is on by default; set one to `false` to silence just that kind.
+
+```json
+"notifications": { "turnEnd": true, "approval": true, "mission": true, "minSeconds": 30 }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `turnEnd` | `true` | Ping when a turn ends after `minSeconds`, or at any length while the terminal is unfocused, with success or failure wording. |
+| `approval` | `true` | Ping when a permission approval is waiting for you. |
+| `mission` | `true` | Ping when an autopilot mission completes or hands control back. |
+| `minSeconds` | `30` | Shortest focused turn, in seconds, that notifies (`0`–`3600`). |
+
+Values merge across scopes like other settings, so a project file can turn one
+kind off without touching the rest. `/settings` → General → Notifications is the
+master on/off switch (it writes all three kinds to `~/.san/settings.json`).
+`NO_NOTIFY=1` suppresses notifications for a run; headless runs and print mode
+never notify. Delivery is best effort and never blocks the agent: macOS uses
+`osascript`, Linux `notify-send` when it is on `PATH`, and Windows a PowerShell
+`NotifyIcon` balloon; an unavailable platform or command is ignored.
 
 ### `thinkingDisplay`
 

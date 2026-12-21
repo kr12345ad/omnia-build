@@ -591,6 +591,7 @@ func (h *Host) runTurnIdleHooks(result core.Result) {
 
 func (h *Host) finishTurnIdle(result core.Result) {
 	h.persistSessionState()
+	h.turnEndNotification(nil, result)
 	h.updateMemoryAfterTurn(result)
 	h.observeAutoSkillTurn(result)
 	h.refreshMissionOffer()

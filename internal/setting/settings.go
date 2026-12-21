@@ -137,6 +137,9 @@ type Data struct {
 	// steers, how it drives (model + system prompt), and the mission it steers
 	// toward (JSON key "autoPilot").
 	AutoPilot AutoPilotSettings `json:"autoPilot,omitzero"`
+	// Notifications configures native desktop notifications for finished
+	// turns, waiting approvals and autopilot missions.
+	Notifications NotificationSettings `json:"notifications,omitzero"`
 	// LastOperationMode is the user-wide mode restored when starting a new session.
 	LastOperationMode string `json:"lastOperationMode,omitempty"`
 	// Recipe configures automatic Workspace Recipe capture from long sessions.
@@ -848,6 +851,7 @@ func (s *Data) Clone() *Data {
 	dst.Permissions.Deny = slices.Clone(s.Permissions.Deny)
 	dst.Permissions.Ask = slices.Clone(s.Permissions.Ask)
 	dst.AutoPilot = s.AutoPilot.Clone()
+	dst.Notifications = s.Notifications.Clone()
 	dst.Recipe.Auto = clonePtr(s.Recipe.Auto)
 	dst.AllowBypass = clonePtr(s.AllowBypass)
 	dst.AutoUpdate = clonePtr(s.AutoUpdate)
