@@ -53,6 +53,7 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "marketplace installed", Description: "Show installed MCP servers"},
 		{Name: "marketplace install", Description: "Install an MCP server from the catalog (optionally with KEY=value env values)"},
 		{Name: "marketplace info", Description: "Show MCP server details and environment variables"},
+		{Name: "marketplace test", Description: "Probe an installed MCP server and report its health"},
 		{Name: "marketplace remove", Description: "Remove an installed MCP server"},
 	},
 	"pair": {

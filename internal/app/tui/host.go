@@ -207,6 +207,8 @@ type Host struct {
 	activeTaskViewerBuild  func() []overlay.ListRow
 	activeMarketplacePanel *overlay.ListPanel
 	activeMarketplaceBuild func() []overlay.ListRow
+	marketplaceHealth      map[string]marketplaceHealthEntry
+	marketplaceHealthFn    func(context.Context, mcp.ServerConfig, time.Duration) mcp.HealthResult // test seam
 	activeRemotePanel      *overlay.ListPanel
 	activeRemoteBuild      func() []overlay.ListRow
 	subagentFocus          *subagentFocusState
