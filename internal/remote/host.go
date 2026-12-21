@@ -31,6 +31,7 @@ type HostOptions struct {
 	StunServers   []string      // nil = package StunServers (Google); non-nil replaces (empty slice = no STUN, for tests)
 	ToolTimeout   time.Duration // 0 = 5 minutes
 	Executor      ToolExecutor  // nil = DefaultToolExecutor
+	Control       ControlHandlers
 	OnChange      func([]Computer)
 	Log           func(string) // optional diagnostic logger
 }
@@ -48,6 +49,7 @@ type Host struct {
 	stun        []string
 	toolTimeout time.Duration
 	executor    ToolExecutor
+	control     ControlHandlers
 	onChange    func([]Computer)
 	log         func(string)
 	pairings    *PairingManager
@@ -98,6 +100,7 @@ func StartHost(opts HostOptions) (*Host, error) {
 		stun:        stun,
 		toolTimeout: opts.ToolTimeout,
 		executor:    opts.Executor,
+		control:     opts.Control,
 		onChange:    opts.OnChange,
 		log:         opts.Log,
 		pairings:    NewPairingManager(PairingManagerOptions{File: opts.PairingsFile}),
@@ -516,6 +519,7 @@ func (h *Host) attachDataChannel(entryID string, pc *webrtc.PeerConnection, dc *
 	oldWasConnected := entry.connected
 	entry.connected = false
 	p := newPeerConn(pc, dc, h.info.CWD, h.executor, h.toolTimeout,
+		func(p *peerConn, msg rpcMessage) { h.deliverControl(entryID, p, msg) },
 		func(p *peerConn) { h.handlePeerOpen(entryID, p) },
 		func(p *peerConn) { h.handlePeerClose(entryID, p) })
 	entry.peer = p

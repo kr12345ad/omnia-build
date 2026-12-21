@@ -29,6 +29,17 @@ const (
 	offerHTTPTimeout    = 30 * time.Second
 )
 
+// RPC message types share one chunked JSON envelope in both directions.
+const (
+	rpcTypeToolRequest        = "tool_request"
+	rpcTypeToolResponse       = "tool_response"
+	rpcTypePermissionRequest  = "permission.request"
+	rpcTypePermissionResponse = "permission.response"
+	rpcTypePermissionResolved = "permission.resolved"
+	rpcTypeTurnStatus         = "turn.status"
+	rpcTypePromptSubmit       = "prompt.submit"
+)
+
 // ToolExecutor runs a named tool with JSON-decoded params in cwd.
 type ToolExecutor func(ctx context.Context, toolName string, params map[string]any, cwd string) (toolresult.ToolResult, error)
 
@@ -102,12 +113,21 @@ func fromWireToolResult(w wireToolResult) toolresult.ToolResult {
 }
 
 type rpcMessage struct {
-	Type   string          `json:"type"` // "tool_request" | "tool_response"
+	Type   string          `json:"type"` // tool_request, tool_response, or a control type
 	ID     string          `json:"id"`
 	Tool   string          `json:"tool,omitempty"`
 	Params map[string]any  `json:"params,omitempty"`
 	Result *wireToolResult `json:"result,omitempty"`
 	Error  string          `json:"error,omitempty"`
+
+	// Remote-control fields. They reuse the same envelope and paired token.
+	Summary  string         `json:"summary,omitempty"`
+	Args     map[string]any `json:"args,omitempty"`
+	Expires  int64          `json:"expires,omitempty"`
+	Decision string         `json:"decision,omitempty"`
+	Note     string         `json:"note,omitempty"`
+	State    string         `json:"state,omitempty"`
+	Text     string         `json:"text,omitempty"`
 }
 
 type wireChunk struct {
@@ -133,6 +153,7 @@ type peerConn struct {
 	execCwd     string
 	executor    ToolExecutor
 	toolTimeout time.Duration
+	onControl   func(*peerConn, rpcMessage)
 	onOpen      func(*peerConn)
 	onClose     func(*peerConn)
 
@@ -154,7 +175,7 @@ type peerConn struct {
 	nextID    atomic.Uint64
 }
 
-func newPeerConn(pc *webrtc.PeerConnection, dc *webrtc.DataChannel, execCwd string, executor ToolExecutor, toolTimeout time.Duration, onOpen, onClose func(*peerConn)) *peerConn {
+func newPeerConn(pc *webrtc.PeerConnection, dc *webrtc.DataChannel, execCwd string, executor ToolExecutor, toolTimeout time.Duration, onControl func(*peerConn, rpcMessage), onOpen, onClose func(*peerConn)) *peerConn {
 	ctx, cancel := context.WithCancel(context.Background())
 	if executor == nil {
 		executor = DefaultToolExecutor
@@ -168,6 +189,7 @@ func newPeerConn(pc *webrtc.PeerConnection, dc *webrtc.DataChannel, execCwd stri
 		execCwd:     execCwd,
 		executor:    executor,
 		toolTimeout: toolTimeout,
+		onControl:   onControl,
 		onOpen:      onOpen,
 		onClose:     onClose,
 		ctx:         ctx,
@@ -230,6 +252,58 @@ func (p *peerConn) sendMessage(msg rpcMessage) error {
 		id = strconv.FormatUint(p.nextID.Add(1), 10)
 	}
 	return p.sendPayload(id, payload)
+}
+
+// sendControl chunks a control message under a fresh correlation ID so a
+// permission ID can be reused by a request and its later resolution without
+// colliding with in-flight tool calls.
+func (p *peerConn) sendControl(msg rpcMessage) error {
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		return fmt.Errorf("encode remote control message: %w", err)
+	}
+	return p.sendPayload("ctl-"+strconv.FormatUint(p.nextID.Add(1), 10), payload)
+}
+
+func (p *peerConn) sendPermissionRequest(req PermissionRequest) error {
+	return p.sendControl(rpcMessage{
+		Type:    rpcTypePermissionRequest,
+		ID:      req.ID,
+		Tool:    req.Tool,
+		Summary: req.Summary,
+		Args:    req.Args,
+		Expires: req.Expires,
+	})
+}
+
+func (p *peerConn) sendPermissionResponse(resp PermissionResponse) error {
+	return p.sendControl(rpcMessage{
+		Type:     rpcTypePermissionResponse,
+		ID:       resp.ID,
+		Decision: resp.Decision,
+		Note:     resp.Note,
+	})
+}
+
+func (p *peerConn) sendPermissionResolved(res PermissionResolved) error {
+	return p.sendControl(rpcMessage{
+		Type:     rpcTypePermissionResolved,
+		ID:       res.ID,
+		Decision: res.Decision,
+		Note:     res.Note,
+	})
+}
+
+func (p *peerConn) sendTurnStatus(status TurnStatus) error {
+	return p.sendControl(rpcMessage{
+		Type:    rpcTypeTurnStatus,
+		State:   status.State,
+		Summary: status.Summary,
+	})
+}
+
+func (p *peerConn) sendPromptSubmit(text string) error {
+	return p.sendControl(rpcMessage{Type: rpcTypePromptSubmit, Text: text})
 }
 
 // sendPayload chunks a logical JSON payload into ~12KB base64 frames and
@@ -334,7 +408,7 @@ func (p *peerConn) handleFrame(data []byte) {
 
 func (p *peerConn) handleRPC(msg rpcMessage) {
 	switch msg.Type {
-	case "tool_response":
+	case rpcTypeToolResponse:
 		p.pendingMu.Lock()
 		ch := p.pending[msg.ID]
 		if ch != nil {
@@ -347,12 +421,28 @@ func (p *peerConn) handleRPC(msg rpcMessage) {
 			default:
 			}
 		}
-	case "tool_request":
+	case rpcTypeToolRequest:
 		if msg.ID == "" {
 			return
 		}
 		go p.handleToolRequest(msg)
+	case rpcTypePermissionRequest, rpcTypePermissionResponse, rpcTypePermissionResolved, rpcTypeTurnStatus, rpcTypePromptSubmit:
+		p.handleControl(msg)
 	}
+}
+
+// handleControl forwards a remote-control message to the paired-side owner.
+// The owner re-checks that this peer is still paired before acting on it.
+func (p *peerConn) handleControl(msg rpcMessage) {
+	select {
+	case <-p.closed:
+		return
+	default:
+	}
+	if p.onControl == nil {
+		return
+	}
+	p.onControl(p, msg)
 }
 
 func (p *peerConn) handleToolRequest(msg rpcMessage) {
@@ -365,11 +455,11 @@ func (p *peerConn) handleToolRequest(msg rpcMessage) {
 	defer cancel()
 	res, err := p.executor(ctx, msg.Tool, msg.Params, p.execCwd)
 	if err != nil {
-		_ = p.sendMessage(rpcMessage{Type: "tool_response", ID: msg.ID, Error: err.Error()})
+		_ = p.sendMessage(rpcMessage{Type: rpcTypeToolResponse, ID: msg.ID, Error: err.Error()})
 		return
 	}
 	wr := toWireToolResult(res)
-	_ = p.sendMessage(rpcMessage{Type: "tool_response", ID: msg.ID, Result: &wr})
+	_ = p.sendMessage(rpcMessage{Type: rpcTypeToolResponse, ID: msg.ID, Result: &wr})
 }
 
 func (p *peerConn) callTool(ctx context.Context, toolName string, params map[string]any) (toolresult.ToolResult, error) {
@@ -408,7 +498,7 @@ func (p *peerConn) callTool(ctx context.Context, toolName string, params map[str
 	}
 	defer cancel()
 
-	payload, err := json.Marshal(rpcMessage{Type: "tool_request", ID: id, Tool: toolName, Params: params})
+	payload, err := json.Marshal(rpcMessage{Type: rpcTypeToolRequest, ID: id, Tool: toolName, Params: params})
 	if err != nil {
 		return toolresult.ToolResult{}, fmt.Errorf("encode remote tool request: %w", err)
 	}

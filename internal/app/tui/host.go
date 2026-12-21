@@ -233,6 +233,12 @@ type Host struct {
 	notifier      Notifier
 	turnStartedAt time.Time
 	lastNotifyAt  map[notifyKind]time.Time
+
+	// Remote-control bridge state (UI goroutine owned)
+	remotePerms           map[string]*remotePendingPermission
+	remotePermSeq         uint64
+	remoteApprovalPrompts map[string]*overlay.Approval
+	remoteControlOverride []remote.ControlPeer // test seam; nil uses remoteHost/remoteAgent
 }
 
 // Run initializes San's services and runs the tui-go interactive Host.
@@ -442,6 +448,8 @@ func NewHost(cwd string, opts Options) (*Host, error) {
 		subagentNotices:       make(map[string]*chat.Notice),
 		notifier:              hostNotifier(opts),
 		lastNotifyAt:          make(map[notifyKind]time.Time),
+		remotePerms:           make(map[string]*remotePendingPermission),
+		remoteApprovalPrompts: make(map[string]*overlay.Approval),
 	}
 	if bindings, err := recipe.NewDefaultBindingStore(); err == nil {
 		h.recipeBindings = bindings

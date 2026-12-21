@@ -16,6 +16,7 @@ import (
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/persona"
+	"github.com/genai-io/san/internal/remote"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/runtime/reminder"
 	"github.com/genai-io/san/internal/session"
@@ -125,6 +126,7 @@ func (h *Host) dispatchTurnWithDisplay(text, display string) {
 	h.layout.Transcript.ScrollToEnd()
 	h.streaming = true
 	h.turnStartedAt = time.Now()
+	h.broadcastRemoteTurnStatus(remote.TurnRunning, display)
 	h.lastFailedAssistant = nil
 	h.layout.Wait.Start("")
 	h.refreshTracker()
@@ -136,6 +138,7 @@ func (h *Host) dispatchTurnWithDisplay(text, display string) {
 		h.streaming = false
 		h.layout.Wait.Stop()
 		h.syncGroupState()
+		h.broadcastRemoteTurnStatus(remote.TurnFailed, err.Error())
 		h.addNotice(chat.NoticeError, fmt.Sprintf("Failed to start agent: %v", err))
 		return
 	}
@@ -175,6 +178,7 @@ func (h *Host) dispatchSyntheticTurn(prompt, display string, completion *session
 	}
 	h.streaming = true
 	h.turnStartedAt = time.Now()
+	h.broadcastRemoteTurnStatus(remote.TurnRunning, display)
 	h.lastFailedAssistant = nil
 	h.layout.Wait.Start("")
 	h.refreshTracker()
@@ -189,6 +193,7 @@ func (h *Host) dispatchSyntheticTurn(prompt, display string, completion *session
 		h.streaming = false
 		h.layout.Wait.Stop()
 		h.syncGroupState()
+		h.broadcastRemoteTurnStatus(remote.TurnFailed, err.Error())
 		h.addNotice(chat.NoticeError, fmt.Sprintf("Failed to start agent: %v", err))
 		return
 	}
@@ -265,6 +270,7 @@ func (h *Host) Interrupt() {
 	}
 	h.streaming = false
 	h.layout.Wait.Stop()
+	h.broadcastRemoteTurnStatus(remote.TurnFailed, "interrupted")
 	h.persistSessionState()
 	h.refreshTracker()
 	h.refreshMissionOffer()
@@ -718,6 +724,7 @@ func (h *Host) recordInferenceUsage(resp *ai.Response) {
 }
 
 func (h *Host) finishStreaming(stopErr error, result core.Result, flowOwned bool) {
+	wasStreaming := h.streaming
 	if h.activeAssistant != nil {
 		h.activeAssistant.Finish(false)
 		h.activeAssistant = nil
@@ -735,6 +742,17 @@ func (h *Host) finishStreaming(stopErr error, result core.Result, flowOwned bool
 	}
 	h.streaming = false
 	h.layout.Wait.Stop()
+	if wasStreaming {
+		if stopErr != nil {
+			summary := stopErr.Error()
+			if errors.Is(stopErr, context.Canceled) {
+				summary = "cancelled"
+			}
+			h.broadcastRemoteTurnStatus(remote.TurnFailed, summary)
+		} else {
+			h.broadcastRemoteTurnStatus(remote.TurnDone, "")
+		}
+	}
 	if stopErr != nil && !errors.Is(stopErr, context.Canceled) {
 		h.addNotice(chat.NoticeError, stopErr.Error())
 	}

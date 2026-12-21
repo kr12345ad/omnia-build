@@ -33,6 +33,7 @@ type AgentOptions struct {
 	StunServers []string      // nil = package StunServers; non-nil replaces; empty slice = no STUN for tests
 	ToolTimeout time.Duration // 0 = 5 minutes
 	Executor    ToolExecutor  // nil = DefaultToolExecutor
+	Control     ControlHandlers
 	OnChange    func(AgentStatus)
 	Log         func(string)
 }
@@ -44,6 +45,7 @@ type Agent struct {
 	stun        []string
 	toolTimeout time.Duration
 	executor    ToolExecutor
+	control     ControlHandlers
 	client      *http.Client
 
 	closeOnce sync.Once
@@ -73,6 +75,7 @@ func NewAgent(opts AgentOptions) *Agent {
 		stun:        resolveStunServers(opts.StunServers),
 		toolTimeout: opts.ToolTimeout,
 		executor:    opts.Executor,
+		control:     opts.Control,
 		client:      &http.Client{Timeout: offerHTTPTimeout},
 		closedCh:    make(chan struct{}),
 	}
@@ -303,9 +306,11 @@ func (a *Agent) connect(ctx context.Context, serverURL string, auth offerAuth) (
 	}
 
 	host := computerFromDescriptor(resp.Host)
-	p := newPeerConn(pc, dc, a.opts.Info.CWD, a.executor, a.toolTimeout, nil, func(p *peerConn) {
-		a.handlePeerClosed(p)
-	})
+	p := newPeerConn(pc, dc, a.opts.Info.CWD, a.executor, a.toolTimeout,
+		func(p *peerConn, msg rpcMessage) { a.deliverControl(p, msg) },
+		nil, func(p *peerConn) {
+			a.handlePeerClosed(p)
+		})
 	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		switch state {
 		case webrtc.PeerConnectionStateFailed,

@@ -56,7 +56,9 @@ The host serves only local WebRTC signaling. The two computers connect directly
 peer-to-peer with Google STUN servers; no cloud relay or account is involved.
 While the host is running, its built-in tools can be invoked by a paired
 computer, and any paired computer's tools can be used from this computer's
-Omnia session.
+Omnia session. The host also acts as a remote control for the agent running in
+Omnia Build on the other computer: pending approvals are printed here and can
+be answered with y/n/a, and free text lines are sent as prompts.
 
 The command prints a single-use pairing code formatted XXXXXX-XX (and an
 address#code pairing string for networks where local discovery is unavailable).
@@ -67,15 +69,23 @@ On the other computer, open Omnia Build and enter the code in the /pair card.`,
 		defer cancel()
 
 		info := localRemoteInfo(serveName)
+		interactive := stdinIsTerminal()
+		console := newServeConsole(os.Stdout, nil)
+		console.interactive = interactive
 		opts := remote.HostOptions{
 			Info:         info,
 			Bind:         serveBind,
 			Port:         servePort,
 			PairingsFile: remote.DefaultPairingsFile(),
 			PairedFile:   remote.DefaultPairedFile(),
+			Control: remote.ControlHandlers{
+				OnPermissionRequest:  console.permissionRequested,
+				OnPermissionResolved: console.permissionResolved,
+				OnTurnStatus:         console.turnStatus,
+			},
 			OnChange: func(computers []remote.Computer) {
 				if len(computers) == 0 {
-					fmt.Println("No remote computers connected.")
+					console.printf("No remote computers connected.\n")
 					return
 				}
 				names := make([]string, 0, len(computers))
@@ -89,7 +99,7 @@ On the other computer, open Omnia Build and enter the code in the /pair card.`,
 					}
 					names = append(names, label)
 				}
-				fmt.Println("Connected computers:", strings.Join(names, ", "))
+				console.printf("Connected computers: %s\n", strings.Join(names, ", "))
 			},
 		}
 		if serveNoDiscovery {
@@ -100,31 +110,36 @@ On the other computer, open Omnia Build and enter the code in the /pair card.`,
 			return err
 		}
 		defer func() { _ = host.Close() }()
+		console.setSender(host)
 
 		codeName := serveCodeName
 		if strings.TrimSpace(codeName) == "" {
 			codeName = info.Name
 		}
-		fmt.Printf("Omnia remote host: %s (%s/%s)\n", info.Name, info.Platform, info.Architecture)
-		fmt.Printf("Signaling:          %s\n", host.URL())
-		fmt.Println("Transport:          WebRTC data channel over Google STUN (serverless P2P)")
+		console.printf("Omnia remote host: %s (%s/%s)\n", info.Name, info.Platform, info.Architecture)
+		console.printf("Signaling:          %s\n", host.URL())
+		console.printf("Transport:          WebRTC data channel over Google STUN (serverless P2P)\n")
 		issueCode := func() string {
 			offer, value, err := host.CreatePairingCode(codeName)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "Failed to create pairing code:", err)
 				return ""
 			}
-			fmt.Println()
-			fmt.Printf("Pairing code:       %s\n", offer.Code)
-			fmt.Printf("Pairing string:     %s\n", value)
-			fmt.Println("On the other computer, open Omnia Build and enter this code in the /pair card:")
-			fmt.Printf("  /pair %s\n", offer.Code)
-			fmt.Printf("  (or /pair %s when local discovery is unavailable)\n", value)
-			fmt.Println("The code is single use and expires in 10 minutes.")
+			console.printf("\n")
+			console.printf("Pairing code:       %s\n", offer.Code)
+			console.printf("Pairing string:     %s\n", value)
+			console.printf("On the other computer, open Omnia Build and enter this code in the /pair card:\n")
+			console.printf("  /pair %s\n", offer.Code)
+			console.printf("  (or /pair %s when local discovery is unavailable)\n", value)
+			console.printf("The code is single use and expires in 10 minutes.\n")
 			return offer.Code
 		}
 		currentCode := issueCode()
-		fmt.Println("\nWaiting for computers to pair… Press Ctrl+C to stop.")
+		console.printf("\nWaiting for computers to pair… Press Ctrl+C to stop.\n")
+		if interactive {
+			console.printf("Approvals from the agent appear here: y = allow once · n = deny · a = always allow · free text sends a prompt.\n")
+			go console.readInput(os.Stdin)
+		}
 
 		ticker := time.NewTicker(500 * time.Millisecond)
 		defer ticker.Stop()

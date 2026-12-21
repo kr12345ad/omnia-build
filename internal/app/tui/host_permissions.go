@@ -11,6 +11,7 @@ import (
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/app/tui/overlay"
 	"github.com/genai-io/san/internal/app/tui/widgets"
+	"github.com/genai-io/san/internal/remote"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/perm"
@@ -92,7 +93,8 @@ func (h *Host) showApprovalNow(req *runtime.PermGateRequest) {
 	var once sync.Once
 	var prompt *overlay.Approval
 	doneCh := make(chan struct{})
-	prompt = overlay.NewApproval(view, func(choice overlay.ApprovalChoice) {
+	var remoteID string
+	decide := func(choice overlay.ApprovalChoice) {
 		once.Do(func() {
 			close(doneCh)
 			h.dismissDockedPromptIf(prompt)
@@ -143,12 +145,17 @@ func (h *Host) showApprovalNow(req *runtime.PermGateRequest) {
 				resp.Scope = "once"
 				resp.Reason = "user rejected"
 			}
+			h.finishRemotePermission(remoteID, approvalResolvedDecision(choice), "")
 			select {
 			case req.Response <- resp:
 			case <-req.Context.Done():
 			}
 			h.engine.RequestRender()
 		})
+	}
+	prompt = overlay.NewApproval(view, decide)
+	remoteID = h.offerPermissionToRemote(req.ToolName, remotePermissionSummary(view), remotePermissionArgs(view), func(resp remote.PermissionResponse) {
+		decide(remoteApprovalChoice(view, resp))
 	})
 	prompt.SetPendingCount(len(h.pendingPrompts) + 1)
 
@@ -163,6 +170,7 @@ func (h *Host) showApprovalNow(req *runtime.PermGateRequest) {
 						tc.SetAwaitingApproval(false)
 					}
 					h.dismissDockedPromptIf(prompt)
+					h.withdrawRemotePermission(remoteID, "cancelled")
 				})
 			})
 		}
@@ -182,6 +190,18 @@ func (h *Host) requestWorkerApproval(ctx context.Context, taskID string, view *p
 	}
 	replyCh := make(chan result, 1)
 	var activePrompt tui.Component
+	var remoteMu sync.Mutex
+	remoteID := ""
+	setRemoteID := func(id string) {
+		remoteMu.Lock()
+		remoteID = id
+		remoteMu.Unlock()
+	}
+	takeRemoteID := func() string {
+		remoteMu.Lock()
+		defer remoteMu.Unlock()
+		return remoteID
+	}
 	h.engine.Update(func() {
 		if taskID != "" {
 			h.awaitingTaskApprovals[taskID] = true
@@ -197,24 +217,32 @@ func (h *Host) requestWorkerApproval(ctx context.Context, taskID string, view *p
 				return
 			}
 			h.approvalNotification(view.ToolName, view.Description)
+			var once sync.Once
 			var prompt *overlay.Approval
-			prompt = overlay.NewApproval(view, func(choice overlay.ApprovalChoice) {
-				if taskID != "" {
-					delete(h.awaitingTaskApprovals, taskID)
-					h.refreshTracker()
-				}
-				h.dismissDockedPromptIf(prompt)
-				res := result{reason: "user rejected"}
-				if choice == overlay.ApprovalAllowOnce || choice == overlay.ApprovalAllowAlways || choice == overlay.ApprovalAllowProject {
-					res.allow = true
-					res.reason = "user approved once"
-				}
-				select {
-				case replyCh <- res:
-				default:
-				}
-				h.engine.RequestRender()
-			})
+			decide := func(choice overlay.ApprovalChoice) {
+				once.Do(func() {
+					if taskID != "" {
+						delete(h.awaitingTaskApprovals, taskID)
+						h.refreshTracker()
+					}
+					h.dismissDockedPromptIf(prompt)
+					res := result{reason: "user rejected"}
+					if choice == overlay.ApprovalAllowOnce || choice == overlay.ApprovalAllowAlways || choice == overlay.ApprovalAllowProject {
+						res.allow = true
+						res.reason = "user approved once"
+					}
+					h.finishRemotePermission(takeRemoteID(), approvalResolvedDecision(choice), "")
+					select {
+					case replyCh <- res:
+					default:
+					}
+					h.engine.RequestRender()
+				})
+			}
+			prompt = overlay.NewApproval(view, decide)
+			setRemoteID(h.offerPermissionToRemote(view.ToolName, remotePermissionSummary(view), remotePermissionArgs(view), func(resp remote.PermissionResponse) {
+				decide(remoteApprovalChoice(view, resp))
+			}))
 			prompt.SetPendingCount(len(h.pendingPrompts) + 1)
 			activePrompt = prompt
 			h.showDockedPrompt(prompt)
@@ -233,6 +261,7 @@ func (h *Host) requestWorkerApproval(ctx context.Context, taskID string, view *p
 			if activePrompt != nil {
 				h.dismissDockedPromptIf(activePrompt)
 			}
+			h.withdrawRemotePermission(takeRemoteID(), "cancelled")
 			h.engine.RequestRender()
 		})
 		return false, ctx.Err().Error()

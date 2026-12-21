@@ -125,6 +125,7 @@ func (h *Host) ensureRemoteHost() (*remote.Host, error) {
 		PairingsFile: remote.DefaultPairingsFile(),
 		PairedFile:   remote.DefaultPairedFile(),
 		StunServers:  h.remoteStunServers,
+		Control:      h.remoteControlHandlers(),
 		OnChange: func([]remote.Computer) {
 			if h.engine != nil {
 				h.engine.Update(func() {
@@ -188,6 +189,7 @@ func (h *Host) startRemoteAgent(pairingInput string, pair bool) {
 		Info:        h.remoteLocalInfo(),
 		ConfigFile:  remote.DefaultAgentConfigFile(),
 		StunServers: h.remoteStunServers,
+		Control:     h.remoteControlHandlers(),
 		OnChange: func(status remote.AgentStatus) {
 			if h.engine != nil {
 				h.engine.Update(func() {
