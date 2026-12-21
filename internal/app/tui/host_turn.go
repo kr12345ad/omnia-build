@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	apphook "github.com/genai-io/san/internal/app/hook"
 	"github.com/genai-io/san/internal/app/tui/chat"
@@ -123,6 +124,7 @@ func (h *Host) dispatchTurnWithDisplay(text, display string) {
 	h.layout.Document.Add(um)
 	h.layout.Transcript.ScrollToEnd()
 	h.streaming = true
+	h.turnStartedAt = time.Now()
 	h.lastFailedAssistant = nil
 	h.layout.Wait.Start("")
 	h.refreshTracker()
@@ -172,6 +174,7 @@ func (h *Host) dispatchSyntheticTurn(prompt, display string, completion *session
 		h.layout.Transcript.ScrollToEnd()
 	}
 	h.streaming = true
+	h.turnStartedAt = time.Now()
 	h.lastFailedAssistant = nil
 	h.layout.Wait.Start("")
 	h.refreshTracker()
@@ -777,6 +780,9 @@ func (h *Host) finishStreaming(stopErr error, result core.Result, flowOwned bool
 		}
 		h.runTurnIdleHooks(result)
 		return
+	}
+	if stopErr != nil {
+		h.turnEndNotification(stopErr, result)
 	}
 	h.refreshMissionOffer()
 }

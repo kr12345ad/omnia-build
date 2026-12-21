@@ -14,6 +14,7 @@ import (
 // any pointer, slice or map.
 func TestCloneCopiesEveryField(t *testing.T) {
 	yes, no, three := true, false, 3
+	notifyMin := 30
 	skill := AutoSkillSettings{Skills: AutoSkillPermissions{DenyCreate: true}, Strategy: "custom"}
 	src := &Data{
 		Permissions:             PermissionSettings{DefaultMode: "plan", Allow: []string{"Read"}, Deny: []string{"Bash(rm:*)"}, Ask: []string{"Write"}},
@@ -46,6 +47,7 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		AutoSkill:               skill,
 		SkillUpdate:             &yes,
 		AutoPilot:               AutoPilotSettings{Model: "openai/gpt"},
+		Notifications:           NotificationSettings{TurnEnd: &no, Mission: &yes, MinSeconds: &notifyMin},
 		Recap:                   RecapSettings{AfterMinutes: 9, Turns: 7},
 		LastOperationMode:       "auto",
 		Recipe:                  RecipeSettings{Auto: &yes, AfterMessages: 8},
@@ -62,10 +64,11 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		t.Fatalf("Clone differs from its source:\n got %+v\nwant %+v", dst, src)
 	}
 	*dst.BashPreviewLines = 9
+	*dst.Notifications.MinSeconds = 5
 	dst.Permissions.Allow[0] = "changed"
 	dst.Env["K"] = "changed"
 	dst.Hooks["PreToolUse"][0].Hooks[0].Command = "changed"
-	if *src.BashPreviewLines != 3 || src.Permissions.Allow[0] != "Read" || src.Env["K"] != "v" || src.Hooks["PreToolUse"][0].Hooks[0].Command != "true" {
+	if *src.BashPreviewLines != 3 || *src.Notifications.MinSeconds != 30 || src.Permissions.Allow[0] != "Read" || src.Env["K"] != "v" || src.Hooks["PreToolUse"][0].Hooks[0].Command != "true" {
 		t.Fatal("Clone shares storage with its source")
 	}
 }

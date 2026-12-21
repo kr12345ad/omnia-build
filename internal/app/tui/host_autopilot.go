@@ -477,15 +477,15 @@ func (h *Host) autopilotContinue(result core.Result) bool {
 	case autopilot.Ignore:
 		return false
 	case autopilot.Pause:
-		h.pauseMission()
+		h.pauseMissionNotify()
 		return false
 	case autopilot.BudgetHandback:
-		h.pauseMission()
+		h.pauseMissionNotify()
 		h.addNotice(chat.NoticeInfo, autopilotHandbackNotice(""))
 		return false
 	}
 	if !h.autopilotDecide(autopilotTrigger{event: autopilot.MissionTurnEnd, result: result, detail: situation}) {
-		h.pauseMission()
+		h.pauseMissionNotify()
 		return false
 	}
 	return true
@@ -568,7 +568,7 @@ func (h *Host) handleAutopilotDecision(r *autopilotRequest, trigger autopilotTri
 		return
 	}
 	if !ready || h.compacting {
-		h.pauseMission()
+		h.pauseMissionNotify()
 		if err != nil {
 			h.addNotice(chat.NoticeWarning, autopilotHandbackNotice(widgets.TruncateText(err.Error(), 120)))
 		}
@@ -599,7 +599,7 @@ func (h *Host) handleAutopilotDecision(r *autopilotRequest, trigger autopilotTri
 			}
 		}
 	}
-	h.pauseMission()
+	h.pauseMissionNotify()
 	detail := ""
 	if err != nil {
 		detail = widgets.TruncateText(err.Error(), 120)
@@ -620,7 +620,7 @@ func (h *Host) submitAutopilotInstruction(instruction string, completion *sessio
 		if completion != nil {
 			_ = completion.Close()
 		}
-		h.pauseMission()
+		h.pauseMissionNotify()
 		h.autopilotStandDown(trigger)
 		return
 	}
@@ -628,7 +628,7 @@ func (h *Host) submitAutopilotInstruction(instruction string, completion *sessio
 		if completion != nil {
 			_ = completion.Close()
 		}
-		h.pauseMission()
+		h.pauseMissionNotify()
 		h.autopilotStandDown(trigger)
 		return
 	}
@@ -648,7 +648,7 @@ func (h *Host) autopilotRecover(err error) bool {
 	var admissionErr *ai.AdmissionError
 	var recordingErr *llm.RecordingError
 	if errors.As(err, &admissionErr) || errors.As(err, &recordingErr) {
-		h.pauseMission()
+		h.pauseMissionNotify()
 		return false
 	}
 	if err == nil || h.autopilotDeciding {
@@ -658,11 +658,11 @@ func (h *Host) autopilotRecover(err error) bool {
 	case autopilot.Ignore:
 		return false
 	case autopilot.Pause:
-		h.pauseMission()
+		h.pauseMissionNotify()
 		return false
 	}
 	if h.autopilotInputPending() {
-		h.pauseMission()
+		h.pauseMissionNotify()
 		return false
 	}
 	h.autopilotRecoveries++
@@ -690,16 +690,16 @@ func (h *Host) handleAutopilotRecover(r *autopilotRequest, failure string) {
 	case h.streaming || h.autopilotDeciding || !h.sameRunningMission(r):
 		return
 	case r.ctx.Err() != nil:
-		h.pauseMission()
+		h.pauseMissionNotify()
 		h.addNotice(chat.NoticeWarning, autopilotHandbackNotice(r.ctx.Err().Error()))
 		return
 	case h.autopilotSnap.Load() != r.snapshot || h.compacting || h.autopilotInputPending() ||
 		!h.continuationPolicy().CanKick() || !h.autoPilot.Steers.TurnEnd:
-		h.pauseMission()
+		h.pauseMissionNotify()
 		return
 	}
 	if !h.autopilotDecide(autopilotTrigger{event: autopilot.MissionRecovery, detail: failure}) {
-		h.pauseMission()
+		h.pauseMissionNotify()
 	}
 }
 
@@ -740,7 +740,9 @@ func (h *Host) clearGoal() {
 }
 
 func (h *Host) finishMission() {
-	h.endMission(h.autoPilot.Mission, setting.MissionDone)
+	mission := h.autoPilot.Mission
+	h.endMission(mission, setting.MissionDone)
+	h.missionNotification(setting.MissionDone, "")
 }
 
 func (h *Host) endMission(mission string, state setting.MissionState) {
@@ -753,11 +755,22 @@ func (h *Host) endMission(mission string, state setting.MissionState) {
 	h.refreshStatus()
 }
 
-func (h *Host) pauseMission() {
+// pauseMission hands the mission back quietly: the human is the one acting
+// (typing a prompt, pressing Esc), so a desktop ping would be noise.
+func (h *Host) pauseMission() { h.setMissionPaused(false) }
+
+// pauseMissionNotify hands the mission back and raises a desktop
+// notification, for autopilot-initiated pauses while the human may be away.
+func (h *Host) pauseMissionNotify() { h.setMissionPaused(true) }
+
+func (h *Host) setMissionPaused(notifyHuman bool) {
 	if h.autoPilot.MissionState == setting.MissionRunning {
 		h.autoPilot.MissionState = setting.MissionPaused
 		h.refreshAutopilotSnapshot()
 		h.refreshStatus()
+		if notifyHuman {
+			h.missionNotification(setting.MissionPaused, "")
+		}
 	}
 }
 
