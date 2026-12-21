@@ -87,6 +87,7 @@ Configuration and supporting capabilities:
 | `internal/persona` | `feature` | Persona registry (system-prompt parts, skills, settings overlay), template, paths. |
 | `internal/snapshot` | `feature` | Per-session workspace before/after snapshots used by `/undo` and `/redo` file rollback. |
 | `internal/changes` | `feature` | Pending Git changes as reviewable hunks for the `/changes` card: per-hunk stage/revert, whole-file accept/discard, and commit. |
+| `internal/worktree` | `feature` | Parallel per-worker git worktrees under the common git dir for `/team`: create, list, diff, merge, and discard. |
 | `internal/search` | `feature` | Search provider implementations and factory. |
 | `internal/patch` | `feature` | Line-anchored, filesystem-agnostic patch engine: anchor hashes, overlap checks, multi-file staging/rollback, CRLF/final-newline preservation. |
 | `internal/verify` | `feature` | Go-first post-patch verification: gofmt, affected-package mapping, targeted build/test, bounded diagnostics with source context. |

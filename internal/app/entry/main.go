@@ -38,9 +38,10 @@ var cliOpts struct {
 	resume    bool   // --resume
 	noSession bool   // --no-session
 
-	pluginDir string
-	persona   string // --persona: persona name to activate on startup
-	tuiMode   string // --tui-mode: fullscreen|inline
+	pluginDir      string
+	persona        string // --persona: persona name to activate on startup
+	tuiMode        string // --tui-mode: fullscreen|inline
+	permissionMode string // --permission-mode: normal|accept-edits|autopilot|bypassPermissions|read-only
 }
 
 func init() {
@@ -57,6 +58,7 @@ func init() {
 	rootCmd.Flags().StringVar(&cliOpts.tuiMode, "tui-mode", "fullscreen", "Screen mode for the interactive TUI (fullscreen or inline)")
 	rootCmd.PersistentFlags().StringVar(&cliOpts.pluginDir, "plugin-dir", "", "Load plugins from a specific directory")
 	rootCmd.Flags().StringVar(&cliOpts.persona, "persona", "", "Activate a persona on startup")
+	rootCmd.Flags().StringVar(&cliOpts.permissionMode, "permission-mode", "", "Permission mode for this run (normal, accept-edits, autopilot, bypassPermissions, read-only)")
 
 	// Register flags on version subcommand
 	versionCmd.Flags().Bool("json", false, "Output version information in JSON format")
@@ -156,9 +158,10 @@ func run(printPrompt string, outFormat cli.PrintFormat, opts setting.RunOptions)
 	}
 	if printPrompt != "" {
 		return cli.Print(printPrompt, cli.PrintOptions{
-			Persona:   opts.Persona,
-			Format:    outFormat,
-			NoSession: opts.NoSession,
+			Persona:        opts.Persona,
+			Format:         outFormat,
+			NoSession:      opts.NoSession,
+			PermissionMode: setting.OperationModeFromString(cliOpts.permissionMode),
 		})
 	}
 	mode := tuigo.ModeFullscreen

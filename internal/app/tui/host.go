@@ -82,6 +82,7 @@ type Host struct {
 	modeHintAt        time.Time                 // shows "(shift+tab to cycle)" briefly on start / mode switch
 	pendingQueue      []string                  // follow-up prompts submitted while streaming
 	queuedImages      []map[int]core.Attachment // pasted images captured per pendingQueue entry
+	team              *teamState                // parallel worktree workers started by /team
 
 	// Feature handles
 	settings       *setting.Settings

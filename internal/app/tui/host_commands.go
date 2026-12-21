@@ -226,6 +226,10 @@ func (h *Host) handleSlashCommand(text string) bool {
 		h.handleChangesCommand(args)
 		return true
 
+	case "team":
+		h.handleTeamCommand(args)
+		return true
+
 	case "redo":
 		h.handleRedoCommand()
 		return true
@@ -603,6 +607,7 @@ func (h *Host) openCommandPalette() {
 		{ID: "/resume", Name: "Resume Session", Meta: "/resume", Description: "Browse, resume, fork, or delete saved sessions"},
 		{ID: "/undo", Name: "Undo Last Turn", Meta: "/undo", Description: "Revert the last user message, its replies, and its file changes"},
 		{ID: "/changes", Name: "Review Changes", Meta: "/changes", Description: "Review pending changes hunk by hunk: accept, revert, or commit"},
+		{ID: "/team", Name: "Team Worktrees", Meta: "/team", Description: "Run parallel agents in separate git worktrees and merge the winner"},
 		{ID: "/redo", Name: "Redo Last Turn", Meta: "/redo", Description: "Restore the last undone user message, its replies, and its file changes"},
 		{ID: "/tree", Name: "Session Tree", Meta: "/tree", Description: "Browse and switch branches in this session"},
 		{ID: "/history", Name: "Session History", Meta: "/history", Description: "Browse turns and expand tool outputs"},

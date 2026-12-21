@@ -19,9 +19,10 @@ import (
 
 // PrintOptions configures non-interactive --print execution.
 type PrintOptions struct {
-	Persona   string
-	Format    PrintFormat
-	NoSession bool
+	Persona        string
+	Format         PrintFormat
+	NoSession      bool
+	PermissionMode setting.OperationMode // zero value keeps the default policy
 }
 
 // Print streams one response and shuts down tasks started by the turn.
@@ -47,7 +48,7 @@ func Print(userMessage string, opts PrintOptions) (err error) {
 		return err
 	}
 	warnUntrustedWorkspace(cwd)
-	params, err := buildPrintParams(cwd, opts.Persona)
+	params, err := buildPrintParams(cwd, opts.Persona, opts.PermissionMode)
 	if err != nil {
 		return err
 	}
@@ -79,7 +80,7 @@ func Print(userMessage string, opts PrintOptions) (err error) {
 	return nil
 }
 
-func buildPrintParams(cwd, personaName string) (runtime.BuildParams, error) {
+func buildPrintParams(cwd, personaName string, permissionMode setting.OperationMode) (runtime.BuildParams, error) {
 	settings, err := setting.LoadForCwd(cwd)
 	if err != nil {
 		return runtime.BuildParams{}, err
@@ -95,7 +96,7 @@ func buildPrintParams(cwd, personaName string) (runtime.BuildParams, error) {
 		}
 		parts = system.Persona{Identity: p.Identity, Behavior: p.Behavior, Rules: p.Rules}
 	}
-	permissions := &setting.SessionPermissions{ShouldAvoidPrompts: true}
+	permissions := &setting.SessionPermissions{ShouldAvoidPrompts: true, Mode: permissionMode}
 	var memory system.MemoryStore
 	if setting.New(settings).AutoMemory() {
 		memory = setting.MemoryStoreFor(cwd)
