@@ -139,6 +139,7 @@ func (h *Host) openChangesPanel() {
 				panel.Reload(load())
 				panel.SetStatus("Discarded all changes to "+file.Path, false)
 			case "commit":
+				h.dismissOverlay()
 				h.openChangesCommitPrompt()
 			}
 		},
