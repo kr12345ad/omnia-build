@@ -151,9 +151,27 @@ registration itself does not grant trust or restore historical authorizations.
   "thinkingDisplay": "collapsed",
   "bashPreviewLines": 3,
   "agentPreviewLines": 3,
-  "notifications": { "turnEnd": true, "approval": true, "mission": true, "minSeconds": 30 }
+  "notifications": { "turnEnd": true, "approval": true, "mission": true, "minSeconds": 30 },
+  "sandbox": { "mode": "workspace-write", "network": true }
 }
 ```
+
+### `sandbox`
+
+Optional OS-level confinement for locally executed Bash/PowerShell commands. It is off by default and independent of the permission model: permissions decide *whether* a command runs, the sandbox bounds what it can touch once it does.
+
+| Field | Values | Default |
+|---|---|---|
+| `mode` | `off`, `read-only`, `workspace-write` | `off` |
+| `network` | `true` / `false` | `true` (allowed) |
+
+- `read-only` allows reads and execution but denies file writes outside `/dev/null`, stdio devices, and temp directories.
+- `workspace-write` additionally allows writes under the workspace.
+- `network: false` denies network access inside the sandbox.
+- macOS uses `sandbox-exec` (seatbelt); Linux uses `bwrap` (bubblewrap). Other platforms have no backend. If a mode is set but the backend is missing, shell commands are refused with a clear error instead of running unconfined.
+- Only local shell calls are wrapped. Remote-computer tool calls, non-shell tools, and interactive prompt-answering runs are unaffected.
+
+Set it with [`/sandbox`](slash-commands.md) or edit `settings.json` directly. Like other settings it merges across scopes, and `/sandbox` writes the user file.
 
 ### `bashPreviewLines`
 

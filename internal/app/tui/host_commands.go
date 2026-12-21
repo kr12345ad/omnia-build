@@ -408,6 +408,10 @@ func (h *Host) handleSlashCommand(text string) bool {
 	case "theme":
 		h.toggleTheme()
 		return true
+
+	case "sandbox":
+		h.handleSandboxCommand(args)
+		return true
 	}
 
 	// Support invocable enabled skills (/<skill-name> [args]).
@@ -608,6 +612,7 @@ func (h *Host) openCommandPalette() {
 		{ID: "/providers", Name: "Providers", Meta: "/providers", Description: "Browse connections; OpenCode Go is ready to connect, import reads the OpenCode catalog"},
 		{ID: "/recipe", Name: "Workspace Recipes", Meta: "/recipe", Description: "Browse manually saved workspace recipes; apply, delete, rename, or export"},
 		{ID: "/settings", Name: "Settings", Meta: "/settings", Description: "Appearance, permissions, context bar, git bar, preview lines"},
+		{ID: "/sandbox", Name: "Shell Sandbox", Meta: "/sandbox", Description: "Confine local shell commands: off, read-only, or workspace-write; toggle network"},
 		{ID: "/resume", Name: "Resume Session", Meta: "/resume", Description: "Browse, resume, fork, or delete saved sessions"},
 		{ID: "/undo", Name: "Undo Last Turn", Meta: "/undo", Description: "Revert the last user message, its replies, and its file changes"},
 		{ID: "/changes", Name: "Review Changes", Meta: "/changes", Description: "Review pending changes hunk by hunk: accept, revert, or commit"},

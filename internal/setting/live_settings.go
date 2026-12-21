@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/genai-io/san/internal/sandbox"
 	"github.com/genai-io/san/internal/tool/perm"
 )
 
@@ -186,6 +187,16 @@ func (s *Settings) HookUITimeout() string {
 		return ""
 	}
 	return s.data.HookUITimeout
+}
+
+// SandboxProfile returns the shell sandbox configuration in effect.
+func (s *Settings) SandboxProfile() sandbox.Profile {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.data == nil {
+		return sandbox.Profile{Mode: sandbox.ModeOff, Network: true}
+	}
+	return s.data.SandboxProfile()
 }
 
 // AutoSkill returns the skill evolution settings by value, without cloning Data.

@@ -110,6 +110,7 @@ Configuration and supporting capabilities:
 | `internal/infra/atomicfile` | `infrastructure` | Temp-file-then-rename file replacement, so a reader never sees a half-written file. |
 | `internal/shellengine` | `infrastructure` | Persistent shell pool wired into Bash, read-only Go fast paths, output compaction, resource locks, watchdog kills, and early-abort stream hooks. |
 | `internal/notify` | `infrastructure` | Native desktop notifications (`osascript`, `notify-send`, PowerShell balloon) with a testable command runner; best effort, never blocking. |
+| `internal/sandbox` | `infrastructure` | OS-level sandbox wrapper for local shell commands: seatbelt (`sandbox-exec`) on macOS, bubblewrap (`bwrap`) on Linux. |
 
 ## Ownership Rule
 

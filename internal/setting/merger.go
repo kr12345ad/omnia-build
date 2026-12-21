@@ -50,6 +50,10 @@ func mergeSettings(base, overlay *Data) *Data {
 	result.Notifications = mergeNotifications(base.Notifications, overlay.Notifications)
 	result.LastOperationMode = coalesce(overlay.LastOperationMode, base.LastOperationMode)
 	result.Recipe = mergeRecipeSettings(base.Recipe, overlay.Recipe)
+	result.Sandbox = SandboxSettings{
+		Mode:    coalesce(overlay.Sandbox.Mode, base.Sandbox.Mode),
+		Network: coalescePtr(overlay.Sandbox.Network, base.Sandbox.Network),
+	}
 
 	return result
 }

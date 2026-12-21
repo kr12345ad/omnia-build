@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/infra/proc"
+	"github.com/genai-io/san/internal/sandbox"
 	"github.com/genai-io/san/internal/task"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/perm"
@@ -158,15 +159,16 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 
 	trackedCommand, trackedFile, cleanup := prepareCwdTracking(shell, command)
 	defer cleanup()
-
-	// Execute command
-	cmd := shellCommand(ctx, shell, trackedCommand, shellEnv(ctx))
-	cmd.Dir = cwd
-	if trackedFile != "" {
-		cmd.Env = append(cmd.Env, cwdFileEnvVar+"="+trackedFile)
-	}
+	env := shellEnv(ctx)
 
 	if responder := tool.BashPromptResponderFromContext(ctx); responder != nil {
+		// Answering prompts needs the PTY path, which an OS sandbox would
+		// break; interactive calls stay unconfined.
+		cmd := shellCommand(ctx, shell, trackedCommand, env)
+		cmd.Dir = cwd
+		if trackedFile != "" {
+			cmd.Env = append(cmd.Env, cwdFileEnvVar+"="+trackedFile)
+		}
 		var progress outputProgress
 		if out, handled, err := runWithResponder(ctx, command, cmd, responder, &progress); handled {
 			if cmd.Process == nil {
@@ -180,10 +182,24 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 		// Off unix there is no pty; fall through to the normal execution path.
 	}
 
+	profile := shellSandbox(ctx)
+	if err := requireSandbox(profile); err != nil {
+		return toolresult.NewErrorResult(t.Name(), err.Error())
+	}
+
 	if tool.BashPromptResponderFromContext(ctx) == nil && canUseShellEngine(shell, command) {
-		if engineResult, ok := t.executeShellEngine(ctx, shell, command, description, cwd, timeout, start); ok {
+		if engineResult, ok := t.executeShellEngine(ctx, shell, command, description, cwd, timeout, start, profile); ok {
 			return engineResult
 		}
+	}
+
+	cmd, err := shellCommandSandboxed(ctx, shell, trackedCommand, env, profile, cwd)
+	if err != nil {
+		return toolresult.NewErrorResult(t.Name(), err.Error())
+	}
+	cmd.Dir = cwd
+	if trackedFile != "" {
+		cmd.Env = append(cmd.Env, cwdFileEnvVar+"="+trackedFile)
 	}
 
 	// Detach from the controlling terminal so an interactive command grabs no
@@ -258,6 +274,11 @@ func (t *ShellTool) executeBackground(ctx context.Context, shell proc.Shell, com
 		lifetime = lifetimes[0]
 	}
 
+	profile := shellSandbox(ctx)
+	if err := requireSandbox(profile); err != nil {
+		return toolresult.NewErrorResult(t.Name(), err.Error())
+	}
+
 	// Services are application-managed, not tied to a foreground turn or job deadline.
 	var taskCtx context.Context
 	var cancel context.CancelFunc
@@ -268,7 +289,11 @@ func (t *ShellTool) executeBackground(ctx context.Context, shell proc.Shell, com
 	}
 
 	// Create command
-	cmd := shellCommand(taskCtx, shell, command, shellEnv(ctx))
+	cmd, cmdErr := shellCommandSandboxed(taskCtx, shell, command, shellEnv(ctx), profile, cwd)
+	if cmdErr != nil {
+		cancel()
+		return toolresult.NewErrorResult(t.Name(), cmdErr.Error())
+	}
 	cmd.Dir = cwd
 
 	// Start the child in its own session: detached from the controlling
@@ -448,19 +473,40 @@ func pwdCommand() string {
 
 // shellCommand is the process that runs script under shell, in env.
 func shellCommand(ctx context.Context, shell proc.Shell, script string, env []string) *exec.Cmd {
+	program, args, cmdEnv := shellInvocation(shell, script, env)
+	cmd := exec.CommandContext(ctx, program, args...)
+	cmd.Env = cmdEnv
+	return cmd
+}
+
+// shellInvocation is the program, argv, and environment for script under shell.
+func shellInvocation(shell proc.Shell, script string, env []string) (string, []string, []string) {
 	if shell.Kind == proc.ShellPowerShell {
 		args, scriptEnv := powerShellArgs(powerShellScript(script))
-		cmd := exec.CommandContext(ctx, shell.Path, args...)
-		cmd.Env = append(env, scriptEnv...)
-		return cmd
+		return shell.Path, args, append(env, scriptEnv...)
 	}
 	args := []string{"-c", script}
 	if shell.Kind == proc.ShellZsh {
 		args = append([]string{"-f"}, args...)
 	}
-	cmd := exec.CommandContext(ctx, shell.Path, args...)
-	cmd.Env = env
-	return cmd
+	return shell.Path, args, env
+}
+
+// shellCommandSandboxed is shellCommand wrapped by the OS sandbox when the
+// profile is enabled. The wrapper receives the full shell argv, so the script
+// is never re-quoted into another shell layer.
+func shellCommandSandboxed(ctx context.Context, shell proc.Shell, script string, env []string, profile sandbox.Profile, workspace string) (*exec.Cmd, error) {
+	if !profile.Enabled() {
+		return shellCommand(ctx, shell, script, env), nil
+	}
+	program, args, cmdEnv := shellInvocation(shell, script, env)
+	_, argv, ok, reason := sandbox.Wrap(profile, workspace, append([]string{program}, args...))
+	if !ok {
+		return nil, fmt.Errorf("sandbox unavailable: %s", reason)
+	}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = cmdEnv
+	return cmd, nil
 }
 
 func readTrackedCwd(path, fallback string) string {

@@ -87,6 +87,17 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "providers import", Description: "Register providers from OpenCode config and auth"},
 		{Name: "providers refresh", Description: "Reload provider connections and credential status"},
 	},
+	"sandbox": {
+		{Name: "sandbox off", Description: "Run local shell commands without an OS sandbox"},
+		{Name: "sandbox read-only", Description: "Deny file writes outside device and temp paths"},
+		{Name: "sandbox workspace-write", Description: "Allow writes under the workspace and temp paths"},
+		{Name: "sandbox network on", Description: "Allow network access inside the sandbox"},
+		{Name: "sandbox network off", Description: "Deny network access inside the sandbox"},
+	},
+	"sandbox network": {
+		{Name: "sandbox network on", Description: "Allow network access inside the sandbox"},
+		{Name: "sandbox network off", Description: "Deny network access inside the sandbox"},
+	},
 	"subagents": {
 		{Name: "subagents prompt", Description: "Send a prompt to a subagent by task ID"},
 		{Name: "subagents stop", Description: "Stop a running or idle subagent by task ID"},

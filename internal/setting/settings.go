@@ -23,6 +23,7 @@ import (
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/infra/confdir"
+	"github.com/genai-io/san/internal/sandbox"
 )
 
 // How the model's reasoning is drawn. This is a display preference only: it
@@ -144,6 +145,9 @@ type Data struct {
 	LastOperationMode string `json:"lastOperationMode,omitempty"`
 	// Recipe configures automatic Workspace Recipe capture from long sessions.
 	Recipe RecipeSettings `json:"recipe,omitzero"`
+	// Sandbox confines locally executed Bash/PowerShell commands at the OS
+	// level. Absent means off. Read via Data.SandboxProfile.
+	Sandbox SandboxSettings `json:"sandbox,omitzero"`
 }
 
 // AutoPilotSettings tunes the autopilot copilot. Every field is optional;
@@ -495,6 +499,45 @@ type PermissionSettings struct {
 	Allow       []string `json:"allow,omitempty"`
 	Deny        []string `json:"deny,omitempty"`
 	Ask         []string `json:"ask,omitempty"`
+}
+
+// SandboxSettings is the on-disk shape of the shell sandbox configuration.
+// Mode is empty (off) when unset; Network is a pointer so an explicit false
+// survives merging, while an absent value keeps the default (network allowed).
+type SandboxSettings struct {
+	Mode    string `json:"mode,omitempty"`
+	Network *bool  `json:"network,omitempty"`
+}
+
+// IsZero keeps an unconfigured sandbox block out of written settings files.
+func (s SandboxSettings) IsZero() bool { return s.Mode == "" && s.Network == nil }
+
+// Profile resolves the settings into a sandbox profile: off when unset, and
+// network allowed unless explicitly turned off.
+func (s SandboxSettings) Profile() sandbox.Profile {
+	network := true
+	if s.Network != nil {
+		network = *s.Network
+	}
+	return sandbox.Profile{Mode: sandbox.ModeFromString(s.Mode), Network: network}
+}
+
+// SandboxSettingsFor is the inverse of Profile, for persisting a choice.
+func SandboxSettingsFor(p sandbox.Profile) SandboxSettings {
+	mode := p.Mode
+	if mode == "" {
+		mode = sandbox.ModeOff
+	}
+	network := p.Network
+	return SandboxSettings{Mode: string(mode), Network: &network}
+}
+
+// SandboxProfile resolves the shell sandbox for this configuration.
+func (s *Data) SandboxProfile() sandbox.Profile {
+	if s == nil {
+		return sandbox.Profile{Mode: sandbox.ModeOff, Network: true}
+	}
+	return s.Sandbox.Profile()
 }
 
 // Hook defines an event hook configuration.
@@ -862,6 +905,7 @@ func (s *Data) Clone() *Data {
 	dst.ContextBar = clonePtr(s.ContextBar)
 	dst.BashPreviewLines = clonePtr(s.BashPreviewLines)
 	dst.AgentPreviewLines = clonePtr(s.AgentPreviewLines)
+	dst.Sandbox.Network = clonePtr(s.Sandbox.Network)
 	empty := NewData() // the maps are never nil on a clone
 	dst.Env, dst.EnabledPlugins, dst.DisabledTools, dst.Hooks = empty.Env, empty.EnabledPlugins, empty.DisabledTools, empty.Hooks
 	maps.Copy(dst.Env, s.Env)

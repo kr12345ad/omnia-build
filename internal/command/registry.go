@@ -75,6 +75,7 @@ func builtinCommands() []Info {
 		{Name: "flow", Description: "Describe a goal to draft a Flow; review, run and recover saved blueprints", Group: "Agents & automation"},
 		{Name: "search", Description: "Select search engine for web search", Group: "Model & context"},
 		{Name: "settings", Description: "Configure appearance, permissions and other settings", Group: "Settings"},
+		{Name: "sandbox", Description: "Confine local shell commands (/sandbox [off|read-only|workspace-write] [network on|off])", Group: "Settings"},
 		{Name: "autopilot", Description: "Configure the autopilot copilot (steers, system prompt, mission)", Group: "Agents & automation"},
 		{Name: "goal", Description: "State a goal and let autopilot drive until it's met (/goal <text>, /goal clear)", Group: "Agents & automation"},
 		{Name: "trust", Description: "Trust this folder so its own hooks, MCP servers, plugins and allow rules apply", Group: "Settings"},

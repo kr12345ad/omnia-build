@@ -51,6 +51,7 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		Recap:                   RecapSettings{AfterMinutes: 9, Turns: 7},
 		LastOperationMode:       "auto",
 		Recipe:                  RecipeSettings{Auto: &yes, AfterMessages: 8},
+		Sandbox:                 SandboxSettings{Mode: "workspace-write", Network: &yes},
 	}
 	v := reflect.ValueOf(*src)
 	for i := range v.NumField() {
@@ -68,7 +69,8 @@ func TestCloneCopiesEveryField(t *testing.T) {
 	dst.Permissions.Allow[0] = "changed"
 	dst.Env["K"] = "changed"
 	dst.Hooks["PreToolUse"][0].Hooks[0].Command = "changed"
-	if *src.BashPreviewLines != 3 || *src.Notifications.MinSeconds != 30 || src.Permissions.Allow[0] != "Read" || src.Env["K"] != "v" || src.Hooks["PreToolUse"][0].Hooks[0].Command != "true" {
+	*dst.Sandbox.Network = false
+	if *src.BashPreviewLines != 3 || *src.Notifications.MinSeconds != 30 || src.Permissions.Allow[0] != "Read" || src.Env["K"] != "v" || src.Hooks["PreToolUse"][0].Hooks[0].Command != "true" || !*src.Sandbox.Network {
 		t.Fatal("Clone shares storage with its source")
 	}
 }

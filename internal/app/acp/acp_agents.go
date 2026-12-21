@@ -11,6 +11,7 @@ import (
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/plugin"
 	"github.com/genai-io/san/internal/runtime"
+	"github.com/genai-io/san/internal/sandbox"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/skill"
@@ -64,6 +65,9 @@ func (s *acpSession) configureAgents() error {
 		ctx = plugin.WithRoot(ctx, s.runtimeBuildParams.Plugins.RootForPath(source))
 		ctx = fs.WithShellEnvProvider(ctx, plugin.PluginEnv)
 		ctx = skill.WithRegistry(ctx, s.runtimeBuildParams.Skills)
+		if s.runtimeBuildParams.SandboxProfile != nil {
+			ctx = sandbox.WithProfile(ctx, s.runtimeBuildParams.SandboxProfile())
+		}
 		return fs.WithFileViews(ctx, s.runtimeBuildParams.FileViews)
 	})
 	e.SetChildHooks(func(owner *session.Session, provider llm.Provider, model string) (hook.Handler, func(llm.Provider, string), func()) {

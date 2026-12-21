@@ -264,6 +264,7 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 		AutoMemory:       agentruntime.AutoMemoryConfig{Store: memory, Recall: settings.MemoryRecall(), IndexLimits: settings.MemoryPreview()},
 		CompactionPolicy: setting.New(settings).Compaction,
 		FileCache:        filecache.New(),
+		SandboxProfile:   setting.New(settings).SandboxProfile,
 	}
 	if history != nil {
 		if generation := history.Config().GenerationOptions; generation != nil {

@@ -16,6 +16,7 @@ import (
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/runtime"
+	"github.com/genai-io/san/internal/sandbox"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/subagent"
@@ -47,7 +48,9 @@ func newExecutor(provider llm.Provider, cwd, model string, settings *setting.Dat
 		cwd := source.WorkingDirectory
 		policy := runtime.PermissionPolicy{Settings: setting.ScopedPermissions{Data: settings, CWD: cwd}, Session: permissions}
 		return permissionResolver{policy: policy}
-	}, nil)
+	}, func(ctx context.Context, _ string) context.Context {
+		return sandbox.WithProfile(ctx, setting.New(settings).SandboxProfile())
+	})
 	executor.SetDisabledTools(setting.WithDefaultDisabledTools(settings.DisabledTools))
 	executor.SetChildHooks(func(owner *session.Session, provider llm.Provider, model string) (hook.Handler, func(llm.Provider, string), func()) {
 		projection := owner.Snapshot()

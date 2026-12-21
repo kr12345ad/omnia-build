@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/infra/proc"
+	"github.com/genai-io/san/internal/sandbox"
 	"github.com/genai-io/san/internal/shellengine"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"
@@ -39,8 +40,8 @@ func envFingerprint(env []string) uint64 {
 	return h.Sum64()
 }
 
-func shellEnginePoolFor(shell proc.Shell, cwd string, env []string) (*shellengine.Pool, error) {
-	key := fmt.Sprintf("%s\x00%s\x00%x", shell.Path, cwd, envFingerprint(env))
+func shellEnginePoolFor(shell proc.Shell, cwd string, env []string, profile sandbox.Profile) (*shellengine.Pool, error) {
+	key := fmt.Sprintf("%s\x00%s\x00%x\x00%s\x00%t", shell.Path, cwd, envFingerprint(env), profile.Mode, profile.Network)
 	now := time.Now()
 
 	shellEngineMu.Lock()
@@ -56,6 +57,8 @@ func shellEnginePoolFor(shell proc.Shell, cwd string, env []string) (*shellengin
 		Timeout:        -1, // the tool's context carries the user timeout
 		MaxOutputBytes: maxShellOutputBytes,
 		Locks:          shellEngineLocks,
+		Sandbox:        profile,
+		Workspace:      cwd,
 	})
 	if err != nil {
 		shellEngineMu.Unlock()
@@ -152,9 +155,9 @@ func tailString(s string, max int) string {
 	return s[start:]
 }
 
-func (t *ShellTool) executeShellEngine(ctx context.Context, shell proc.Shell, command, description, cwd string, timeout time.Duration, started time.Time) (toolresult.ToolResult, bool) {
+func (t *ShellTool) executeShellEngine(ctx context.Context, shell proc.Shell, command, description, cwd string, timeout time.Duration, started time.Time, profile sandbox.Profile) (toolresult.ToolResult, bool) {
 	env := shellEnv(ctx)
-	pool, err := shellEnginePoolFor(shell, cwd, env)
+	pool, err := shellEnginePoolFor(shell, cwd, env, profile)
 	if err != nil {
 		return toolresult.ToolResult{}, false
 	}

@@ -62,6 +62,8 @@ type Config struct {
 	DisableFastPath bool
 	DisableLocks    bool
 	Locks           *Locks
+	Sandbox         sandbox.Profile
+	Workspace       string
 }
 
 type Result struct {
@@ -161,7 +163,7 @@ func Compact(text string, maxBytes int) (string, bool)
 
 ## Internals
 
-- **Session protocol (`session.go`)**: each shell runs with stdin/stdout/stderr pipes in its own session/process group (`proc.DetachSession` + `proc.StartGroup`). A command is single-quoted into an `eval ... </dev/null` wrapper so `cd`/`export`/functions persist, syntax errors do not kill the shell, and commands cannot consume the protocol lines from stdin. Unique random markers carry the exit code and tracked `$PWD` on both stdout and stderr; a per-stream scanner strips the marker line without losing a missing trailing newline or delaying unfinished prompt lines. Shell errors are reported through the same marker path. PowerShell uses an `Invoke-Expression` wrapper with a base64 command payload.
+- **Session protocol (`session.go`)**: each shell runs with stdin/stdout/stderr pipes in its own session/process group (`proc.DetachSession` + `proc.StartGroup`). A command is single-quoted into an `eval ... </dev/null` wrapper so `cd`/`export`/functions persist, syntax errors do not kill the shell, and commands cannot consume the protocol lines from stdin. Unique random markers carry the exit code and tracked `$PWD` on both stdout and stderr; a per-stream scanner strips the marker line without losing a missing trailing newline or delaying unfinished prompt lines. Shell errors are reported through the same marker path. PowerShell uses an `Invoke-Expression` wrapper with a base64 command payload. When `Config.Sandbox` is enabled, the shell itself is started under the OS sandbox (`sandbox.Wrap`), so every command in the session inherits the confinement; a session that cannot be wrapped fails to start.
 - **Pool scheduling (`pool.go`)**: `NewPool` starts 2–4 warm sessions eagerly. Sequential calls are sticky to the last completed session so stateful commands see prior `cd`/`export`; while that session is busy, concurrent calls use the other warm sessions. Dead sessions (after a timeout kill or shell `exit`) are replaced with a warm shell starting in the last tracked working directory.
 - **Fast paths (`fastpath.go`)**: after a metacharacter-free tokenizer (`parseSimpleCommand`, rejecting pipes, redirects, globs, expansions, substitutions, and newlines), `ls`, `find`, `grep`, `cat`, `wc`, and `head` run using `os`/`filepath.WalkDir`/`regexp` with no subprocess. Unsupported flags or forms return handled=false and fall back to the shell; fast-path output goes through the same compaction and delta builder as the shell path. `Result.FastPath` reports which path ran.
 - **Compaction (`compact.go`, `capture.go`)**: raw stdout/stderr are retained in a bounded head+tail capture buffer; `Sanitize` strips CSI/OSC/DCS/APC escapes and resolves `\r` progress overwrites to the last non-empty segment; consecutive identical non-empty lines collapse to one line plus `... (repeated N times)`; repeated 2–6 line stack-frame cycles (including Go frames differing only in numeric arguments/offsets) fold with `... (stack frames repeated N times)`; capping keeps head and tail so final error lines survive.
@@ -211,6 +213,7 @@ internal/shellengine/compact_test.go   — ANSI/progress sanitization, repeated-
 internal/shellengine/locks_test.go     — concurrent readers, serialized writers, read/write exclusion, canonical/symlink paths, module and package-manager locks, cancellation, classification.
 internal/shellengine/watchdog_test.go  — prompt detection table, watchdog defaults, kill nil safety.
 internal/shellengine/stream_test.go    — PatternStream matching/errors, cross-chunk carry, context hook.
+internal/shellengine/sandbox_test.go   — sandboxed shell argv, unavailable-backend failure, real backend network denial and workspace writes when available.
 ```
 
 ## See Also
