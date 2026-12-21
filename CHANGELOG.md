@@ -3,6 +3,53 @@
 All notable changes to San are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [v1.0.2] - 2026-12-21
+
+### Added
+- Redesign /tree overlay panel and remove redundant /history ([@yanmxa](https://github.com/yanmxa) in [#973](https://github.com/genai-io/san/pull/973))
+- Focus bar highlight, Roles pinned shading, and scannable /models hints ([@yanmxa](https://github.com/yanmxa) in [#975](https://github.com/genai-io/san/pull/975))
+- Add Slots tab in /models and decouple Main/Subagent modes ([@yanmxa](https://github.com/yanmxa) in [#967](https://github.com/genai-io/san/pull/967))
+- Let main agent pick whitelisted Auto pool models ([@yanmxa](https://github.com/yanmxa) in [#966](https://github.com/genai-io/san/pull/966))
+- Polish Auto routing display in status bar, transcript, and subagent activity ([@yanmxa](https://github.com/yanmxa) in [#965](https://github.com/genai-io/san/pull/965))
+- Auto model pool, cache-aware auto router, and 2-tab /models UI (#781) ([@yanmxa](https://github.com/yanmxa) in [#964](https://github.com/genai-io/san/pull/964))
+- Unified /models picker, --model flag, and configuration docs ([@yanmxa](https://github.com/yanmxa) in [#963](https://github.com/genai-io/san/pull/963))
+- Add unified models config and resolver across AI call sites ([@yanmxa](https://github.com/yanmxa) in [#961](https://github.com/genai-io/san/pull/961))
+- Unify google:vertex and support multi-auth connections ([@yanmxa](https://github.com/yanmxa) in [#959](https://github.com/genai-io/san/pull/959))
+- Unify Kinetic Delta icons, intro GIFs, OG image, and nav ([@yanmxa](https://github.com/yanmxa) in [#957](https://github.com/genai-io/san/pull/957))
+- Add static docs generator, comparison page, and SEO metadata ([@yanmxa](https://github.com/yanmxa) in [#956](https://github.com/genai-io/san/pull/956))
+- Support clipboard image paste across Windows, WSL, and Linux ([@yanmxa](https://github.com/yanmxa) in [#950](https://github.com/genai-io/san/pull/950))
+- Adopt Kinetic Delta logo across README, website, and TUI ([@yanmxa](https://github.com/yanmxa) in [#946](https://github.com/genai-io/san/pull/946))
+- Simplify Vertex AI login with ADC auto-discovery ([@yanmxa](https://github.com/yanmxa) in [#943](https://github.com/genai-io/san/pull/943))
+- Inject queued prompts mid-turn, drain on interrupt, and refine queue display ([@yanmxa](https://github.com/yanmxa) in [#940](https://github.com/genai-io/san/pull/940))
+- Compact timeline event rows into a single line ([@yanmxa](https://github.com/yanmxa) in [#934](https://github.com/genai-io/san/pull/934))
+### Changed
+- Collapsible Auto provider, calm Thinking chips, wider Selected pane, and unified Roles search ([@yanmxa](https://github.com/yanmxa) in [#974](https://github.com/genai-io/san/pull/974))
+- Larger /models card, multi-auth grouping, intuitive Auto chips, and simpler Roles ([@yanmxa](https://github.com/yanmxa) in [#972](https://github.com/genai-io/san/pull/972))
+- Bump the go-minor-and-patch group with 2 updates ([@dependabot[bot]](https://github.com/dependabot[bot]) in [#969](https://github.com/genai-io/san/pull/969))
+- Remove NL /group parser and models.group slot ([@yanmxa](https://github.com/yanmxa) in [#971](https://github.com/genai-io/san/pull/971))
+- Rename Slots tab to Roles and unify /models visual style ([@yanmxa](https://github.com/yanmxa) in [#968](https://github.com/genai-io/san/pull/968))
+- Remove workflow blueprint mechanism and TUI /flow wiring ([@yanmxa](https://github.com/yanmxa) in [#962](https://github.com/genai-io/san/pull/962))
+- Pure-white icons and smaller README intro GIF ([@yanmxa](https://github.com/yanmxa) in [#958](https://github.com/genai-io/san/pull/958))
+- Include #952 and #954 in v1.26.1 ([@yanmxa](https://github.com/yanmxa) in [#955](https://github.com/genai-io/san/pull/955))
+- Bump sdk-go with native HTTP drivers and enable -trimpath ([@yanmxa](https://github.com/yanmxa) in [#954](https://github.com/genai-io/san/pull/954))
+- Rename Layout to View, PromptSlot to Prompt, and queueBusy to foregroundBusy ([@yanmxa](https://github.com/yanmxa) in [#941](https://github.com/genai-io/san/pull/941))
+### Fixed
+- Keep welcome path inline beside logo for all image protocols ([@yanmxa](https://github.com/yanmxa) in [#960](https://github.com/genai-io/san/pull/960))
+- Refine dark theme palette and settle replayed tool calls ([@yanmxa](https://github.com/yanmxa) in [#952](https://github.com/genai-io/san/pull/952))
+- Pass PowerShell clipboard script via -EncodedCommand and harden reads ([@yanmxa](https://github.com/yanmxa) in [#951](https://github.com/genai-io/san/pull/951))
+- Improve exit resume hint and eliminate stale unfinished warnings ([@yanmxa](https://github.com/yanmxa) in [#948](https://github.com/genai-io/san/pull/948))
+- Scale agent and task tool call previews to terminal width ([@yanmxa](https://github.com/yanmxa) in [#949](https://github.com/genai-io/san/pull/949))
+- Make fallback welcome emblem bars uniform 8-column width ([@yanmxa](https://github.com/yanmxa) in [#947](https://github.com/genai-io/san/pull/947))
+- Bump tui-go for Markdown inline-in-link and block/table rendering fixes ([@yanmxa](https://github.com/yanmxa) in [#944](https://github.com/genai-io/san/pull/944))
+- Unify right status bar cluster color tone ([@yanmxa](https://github.com/yanmxa) in [#945](https://github.com/genai-io/san/pull/945))
+- Remove redundant toasts and notices for visible UI state changes ([@yanmxa](https://github.com/yanmxa) in [#939](https://github.com/genai-io/san/pull/939))
+- Render Markdown fenced code blocks cleanly without side rails or floating labels ([@yanmxa](https://github.com/yanmxa) in [#938](https://github.com/genai-io/san/pull/938))
+- Restore turn stop notices, guard stale outboxes, and bump sdk-go ([@yanmxa](https://github.com/yanmxa) in [#935](https://github.com/genai-io/san/pull/935))
+- Probe available discovery commands for shell tool schemas ([@yanmxa](https://github.com/yanmxa) in [#936](https://github.com/genai-io/san/pull/936))
+- Style Markdown inline code cleanly without background shading and bump tui-go v0.6.2 ([@yanmxa](https://github.com/yanmxa) in [#937](https://github.com/genai-io/san/pull/937))
+- Preserve YOLO mode and refine status bar model/effort display ([@yanmxa](https://github.com/yanmxa) in [#933](https://github.com/genai-io/san/pull/933))
+### Removed
+- Enlarge /models card, fold providers, split Auto pane, and clean up Roles ([@yanmxa](https://github.com/yanmxa) in [#970](https://github.com/genai-io/san/pull/970))
 ## [v1.25.10] - 2026-12-07
 
 ### Added
