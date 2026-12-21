@@ -19,8 +19,11 @@ utility completions, subagents and the inspector share this one backend.
   writer lease. Close every opened session before closing its store.
 - `Store.Read(ctx, id)` and `Store.ReadTree(ctx, id)` return immutable
   projections and trees without acquiring a writer. `Get`, `List`, `Events`,
-  `Attrs`, `RequestAt`, `InferenceRequest`, `CommittedBatches` and
-  `Export` are writer-free.
+  `Attrs`, `RequestAt`, `InferenceRequest`, `CommittedBatches`,
+  `SearchSessions` and `Export` are writer-free. `SearchSessions` streams
+  persisted records for `/resume`'s content filter, returning snippets,
+  scores and an in-memory cache keyed by events-file size and modification
+  time.
 - `Session.Append` is the atomic event write boundary. `SwitchBranch`,
   `SummarizeBranch` and `EditContext` manage in-session branching and
   branch-local context edits. `Head`, `Tree`, `Snapshot` and `SnapshotAt`
@@ -106,9 +109,9 @@ Grouped by primary concept:
   admission, request reconstruction, tool/permission/hook recording and queued
   input.
 - `fork.go` / `export.go` / `attrs.go` / `overview.go` / `list.go` /
-  `lifecycle.go` / `clean.go` / `blob.go` / `display*.go` / `project.go` —
-  path-extracting fork, portable export, user attrs/labels, caching, listing,
-  trash/retention, assets and display rows.
+  `lifecycle.go` / `clean.go` / `blob.go` / `display*.go` / `project.go` /
+  `search.go` — path-extracting fork, portable export, user attrs/labels,
+  caching, listing, trash/retention, assets, display rows and content search.
 
 Run `go test -race ./internal/session` for focused validation. See
 [Session management and tree-structured persistence](../features/session-management.md)

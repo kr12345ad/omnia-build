@@ -3,6 +3,7 @@ package input
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,10 @@ import (
 	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/session"
 )
+
+// sessionSearchDebounce coalesces keystrokes before a content scan starts.
+// Tests shorten it to run the scheduled command immediately.
+var sessionSearchDebounce = 120 * time.Millisecond
 
 // sessionSelectedMsg is sent when a session is selected.
 type sessionSelectedMsg struct {
@@ -31,11 +36,21 @@ type SessionSelector struct {
 	width    int
 	height   int
 	cwd      string
+	store    *session.Store
 
 	loading    bool
 	loadError  error
 	generation uint64
 	cancel     context.CancelFunc
+
+	// Content search runs off the UI loop and is keyed to the query it
+	// answered, so stale results never filter a newer query.
+	searching        bool
+	searchErr        error
+	searchGeneration uint64
+	searchQuery      string
+	snippets         map[string][]string
+	searchCancel     context.CancelFunc
 }
 
 // SessionState holds session selector UI state for the TUI model.
@@ -49,12 +64,14 @@ func NewSessionSelector() SessionSelector {
 	return SessionSelector{nav: widgets.ListNav{MaxVisible: 6}}
 }
 
-func calculateSessionMaxVisible(height int) int {
-	const (
-		fixedLines      = 9 // title, filter, both scroll indicators, footer and spacing
-		linesPerSession = 3
-	)
-	return max(1, min((height-fixedLines)/linesPerSession, 20))
+const (
+	sessionFixedLines      = 9 // title, filter, both scroll indicators, footer and spacing
+	sessionLinesPerRow     = 3 // title, preview, breathing row
+	sessionMaxExtraSnippet = 2
+)
+
+func calculateSessionMaxVisible(height, linesPerSession int) int {
+	return max(1, min((height-sessionFixedLines)/linesPerSession, 20))
 }
 
 func calculateSessionPreviewLength(width int) int {
@@ -67,6 +84,20 @@ type sessionsListedMsg struct {
 	err        error
 }
 
+// sessionSearchDebounceMsg fires after the last keystroke settles.
+type sessionSearchDebounceMsg struct {
+	generation uint64
+	query      string
+}
+
+// sessionSearchResultsMsg carries one content scan's matches, keyed by session.
+type sessionSearchResultsMsg struct {
+	generation uint64
+	query      string
+	snippets   map[string][]string
+	err        error
+}
+
 // EnterSelect paints immediately; disk I/O runs on the returned command.
 func (s *SessionSelector) EnterSelect(width, height int, store *session.Store, cwd string) (tea.Cmd, error) {
 	if store == nil {
@@ -75,7 +106,7 @@ func (s *SessionSelector) EnterSelect(width, height int, store *session.Store, c
 	s.Cancel()
 	ctx, cancel := context.WithCancel(context.Background())
 	s.active, s.loading, s.cancel = true, true, cancel
-	s.cwd = cwd
+	s.cwd, s.store = cwd, store
 	s.Resize(width, height)
 	generation := s.generation
 	return func() tea.Msg {
@@ -103,7 +134,20 @@ func (s *SessionSelector) EnterSelect(width, height int, store *session.Store, c
 
 func (s *SessionSelector) Resize(width, height int) {
 	s.width, s.height = width, height
-	s.nav.MaxVisible = calculateSessionMaxVisible(height)
+	s.layout()
+}
+
+// layout sizes the visible window from the tallest row currently shown so
+// snippet lines can never push the selector past the terminal height.
+func (s *SessionSelector) layout() {
+	if s.height <= 0 {
+		return
+	}
+	linesPerSession := sessionLinesPerRow
+	for _, sess := range s.filtered {
+		linesPerSession = max(linesPerSession, sessionLinesPerRow+min(len(s.sessionSnippets(sess)), sessionMaxExtraSnippet))
+	}
+	s.nav.MaxVisible = calculateSessionMaxVisible(s.height, linesPerSession)
 	s.nav.EnsureVisible()
 }
 
@@ -115,9 +159,21 @@ func (s *SessionSelector) Cancel() {
 	if s.cancel != nil {
 		s.cancel()
 	}
-	generation := s.generation + 1
+	if s.searchCancel != nil {
+		s.searchCancel()
+	}
+	generation, searchGeneration := s.generation+1, s.searchGeneration+1
 	*s = NewSessionSelector()
-	s.generation = generation
+	s.generation, s.searchGeneration = generation, searchGeneration
+}
+
+// sessionSnippets returns content-search excerpts only while they answer the
+// query currently in the search box.
+func (s *SessionSelector) sessionSnippets(sess session.ListItem) []string {
+	if s.searchQuery == "" || s.searchQuery != strings.ToLower(strings.TrimSpace(s.nav.Search)) {
+		return nil
+	}
+	return s.snippets[sess.SessionID]
 }
 
 func (s *SessionSelector) updateFilter() {
@@ -125,8 +181,10 @@ func (s *SessionSelector) updateFilter() {
 	s.filtered = s.filtered[:0]
 
 	for _, sess := range s.sessions {
-		if query != "" && !widgets.FuzzyMatch(strings.ToLower(sess.DisplayTitle()), query) &&
-			!widgets.FuzzyMatch(strings.ToLower(sess.Model), query) {
+		matched := query == "" ||
+			widgets.FuzzyMatch(strings.ToLower(sess.DisplayTitle()), query) ||
+			widgets.FuzzyMatch(strings.ToLower(sess.Model), query)
+		if !matched && len(s.sessionSnippets(sess)) == 0 {
 			continue
 		}
 		s.filtered = append(s.filtered, sess)
@@ -134,6 +192,44 @@ func (s *SessionSelector) updateFilter() {
 
 	s.nav.ResetCursor()
 	s.nav.Total = len(s.filtered)
+	s.layout()
+}
+
+// scheduleContentSearch debounces a content scan for the current query. The
+// selector stays usable: typing, navigation and selection never wait for it.
+func (s *SessionSelector) scheduleContentSearch() tea.Cmd {
+	query := strings.ToLower(strings.TrimSpace(s.nav.Search))
+	s.searchGeneration++
+	generation := s.searchGeneration
+	if s.searchCancel != nil {
+		s.searchCancel()
+		s.searchCancel = nil
+	}
+	if query == "" || s.store == nil {
+		s.searching, s.searchErr, s.searchQuery, s.snippets = false, nil, "", nil
+		return nil
+	}
+	s.searching, s.searchErr = true, nil
+	return tea.Tick(sessionSearchDebounce, func(time.Time) tea.Msg {
+		return sessionSearchDebounceMsg{generation: generation, query: query}
+	})
+}
+
+func (s *SessionSelector) runContentSearch(generation uint64, query string) tea.Cmd {
+	store := s.store
+	if store == nil {
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.searchCancel = cancel
+	return func() tea.Msg {
+		results, err := store.SearchSessions(ctx, query, session.SearchOptions{Limit: 200})
+		snippets := make(map[string][]string, len(results))
+		for _, result := range results {
+			snippets[result.SessionID] = result.Snippets
+		}
+		return sessionSearchResultsMsg{generation: generation, query: query, snippets: snippets, err: err}
+	}
 }
 
 func (s *SessionSelector) Select() tea.Cmd {
@@ -157,6 +253,9 @@ func (s *SessionSelector) HandleKeypress(key tea.KeyMsg) tea.Cmd {
 	searchChanged, consumed := s.nav.HandleKey(key)
 	if searchChanged {
 		s.updateFilter()
+		if cmd := s.scheduleContentSearch(); cmd != nil {
+			return cmd
+		}
 	}
 	if consumed {
 		return nil
@@ -233,11 +332,21 @@ func (s *SessionSelector) renderSession(sess session.ListItem, isSelected bool, 
 	padding := strings.Repeat(" ", gap)
 	sb.WriteString(widgets.RenderSelectableRow(title+padding+metadata, isSelected) + "\n")
 
+	lines := make([]string, 0, 1+sessionMaxExtraSnippet)
 	if lastMsg := sessionTruncateToFirstLine(preview, calculateSessionPreviewLength(s.width)); lastMsg != "" {
-		previewStyle := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Muted)
-		sb.WriteString(previewStyle.Render(fmt.Sprintf("    %s", lastMsg)))
+		lines = append(lines, lastMsg)
 	}
-	sb.WriteString("\n\n")
+	for i, snippet := range s.sessionSnippets(sess) {
+		if i == sessionMaxExtraSnippet {
+			break
+		}
+		lines = append(lines, sessionTruncateToFirstLine(snippet, calculateSessionPreviewLength(s.width)))
+	}
+	previewStyle := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Muted)
+	for _, line := range lines {
+		sb.WriteString(previewStyle.Render(fmt.Sprintf("    %s", line)) + "\n")
+	}
+	sb.WriteString("\n")
 }
 
 func (s *SessionSelector) Render() string {
@@ -264,7 +373,21 @@ func (s *SessionSelector) Render() string {
 		}
 		searchStyle = widgets.SelectorBreadcrumbStyle()
 	}
-	sb.WriteString(searchStyle.Render(searchLine) + "\n\n")
+	sb.WriteString(searchStyle.Render(searchLine) + "\n")
+	// Keep the status on the line that was already blank, so the selector's
+	// height does not change while a scan runs.
+	switch {
+	case s.searching:
+		sb.WriteString(widgets.SelectorHintStyle().Render("  searching…") + "\n")
+	case s.searchErr != nil:
+		status := "  content search failed: " + s.searchErr.Error()
+		if s.width > 0 {
+			status = ansi.Truncate(status, s.width, "…")
+		}
+		sb.WriteString(widgets.SelectorHintStyle().Render(status) + "\n")
+	default:
+		sb.WriteString("\n")
+	}
 
 	if s.loading {
 		sb.WriteString(widgets.SelectorHintStyle().Render("  Loading sessions…") + "\n")
@@ -332,6 +455,32 @@ func UpdateSession(panel PanelContext, state *SessionState, msg tea.Msg) (tea.Cm
 		if selector.active && selector.generation == msg.generation {
 			selector.loading, selector.cancel = false, nil
 			selector.sessions, selector.loadError = msg.sessions, msg.err
+			selector.updateFilter()
+		}
+		return nil, true
+	case sessionSearchDebounceMsg:
+		selector := &state.Selector
+		if selector.active && selector.searchGeneration == msg.generation &&
+			msg.query == strings.ToLower(strings.TrimSpace(selector.nav.Search)) {
+			return selector.runContentSearch(msg.generation, msg.query), true
+		}
+		return nil, true
+	case sessionSearchResultsMsg:
+		selector := &state.Selector
+		if selector.active && selector.searchGeneration == msg.generation {
+			selector.searching = false
+			if selector.searchCancel != nil {
+				selector.searchCancel()
+				selector.searchCancel = nil
+			}
+			switch {
+			case msg.err != nil && !errors.Is(msg.err, context.Canceled):
+				selector.searchErr = msg.err
+				selector.searchQuery, selector.snippets = "", nil
+			case msg.err == nil:
+				selector.searchErr = nil
+				selector.searchQuery, selector.snippets = msg.query, msg.snippets
+			}
 			selector.updateFilter()
 		}
 		return nil, true

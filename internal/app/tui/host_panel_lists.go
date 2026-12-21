@@ -1166,13 +1166,59 @@ func (h *Host) openSessionPicker() {
 	}
 	store := h.sessions
 	var picker *overlay.SessionPicker
+	// Content search runs in the background; a newer query or a dismissed
+	// picker cancels the older answer before it can touch the UI.
+	searchGeneration := 0
+	var searchCancel context.CancelFunc
+	stopSearch := func() {
+		searchGeneration++
+		if searchCancel != nil {
+			searchCancel()
+			searchCancel = nil
+		}
+	}
 	picker = overlay.NewSessionPicker(items, overlay.SessionPickerOptions{
 		Workspace: shortenHomePath(h.cwd),
 		OnResume: func(item overlay.SessionItem) {
+			stopSearch()
 			h.dismissOverlay()
 			if err := h.resumeSessionByID(context.Background(), item.ID); err != nil {
 				h.addNotice(chat.NoticeError, fmt.Sprintf("Failed to resume session: %v", err))
 			}
+		},
+		SearchContent: func(query string, onReady func([]overlay.SessionMatch, error)) {
+			if searchCancel != nil {
+				searchCancel()
+			}
+			searchGeneration++
+			generation := searchGeneration
+			ctx, cancel := context.WithCancel(context.Background())
+			searchCancel = cancel
+			go func() {
+				select {
+				case <-time.After(150 * time.Millisecond): // debounce keystrokes
+				case <-ctx.Done():
+					return
+				}
+				results, err := store.SearchSessions(ctx, query, session.SearchOptions{Limit: 200})
+				if ctx.Err() != nil {
+					return
+				}
+				matches := make([]overlay.SessionMatch, 0, len(results))
+				for _, result := range results {
+					matches = append(matches, overlay.SessionMatch{ID: result.SessionID, Snippets: result.Snippets})
+				}
+				if h.engine == nil {
+					return
+				}
+				h.engine.Update(func() {
+					if generation != searchGeneration {
+						return
+					}
+					onReady(matches, err)
+					h.engine.RequestRender()
+				})
+			}()
 		},
 		OnRename: func(item overlay.SessionItem, newName string) error {
 			patch := session.AttrsPatch{Title: session.ClearField[string]()}
@@ -1199,6 +1245,7 @@ func (h *Host) openSessionPicker() {
 				picker.SetStatus(fmt.Sprintf("Fork failed: %v", err), true)
 				return
 			}
+			stopSearch()
 			h.dismissOverlay()
 			_ = h.resumeSessionByID(context.Background(), forked.ID())
 		},
@@ -1209,6 +1256,7 @@ func (h *Host) openSessionPicker() {
 			}
 			nextItems, err := loadItems()
 			if err != nil || len(nextItems) == 0 {
+				stopSearch()
 				h.dismissOverlay()
 				return
 			}
@@ -1226,7 +1274,10 @@ func (h *Host) openSessionPicker() {
 				}
 			}()
 		},
-		OnCancel: h.dismissOverlay,
+		OnCancel: func() {
+			stopSearch()
+			h.dismissOverlay()
+		},
 	})
 	h.showLargeCard(picker)
 }

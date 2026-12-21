@@ -16,7 +16,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/redo` | Restore the last undone turn, its messages, and its reverted file changes (repeatable for multiple undos) |
 | `/tree` | Browse and switch branches in this session (`/tree label <name>` \| `clear` bookmarks the current head) |
 | `/fork` | Fork the active branch into a new independent session |
-| `/resume` | Resume a previous session |
+| `/resume` | Browse and resume saved sessions; type to filter by title, model or conversation content (message text, tool calls and results, file paths) |
 | `/history` | Browse session history and expand tool results |
 | `/help` | Show commands grouped by task, then skills, custom commands and keys |
 | `/tools` | Enable / disable tools |

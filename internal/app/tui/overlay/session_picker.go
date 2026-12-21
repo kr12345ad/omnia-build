@@ -25,6 +25,15 @@ type SessionItem struct {
 	Current    bool
 	Forked     bool
 	Workspace  string
+	// Snippets are content-search excerpts for the active query, one line each.
+	Snippets []string
+}
+
+// SessionMatch is one session's content-search hit: excerpt lines around the
+// matched tokens, already ordered by the host.
+type SessionMatch struct {
+	ID       string
+	Snippets []string
 }
 
 // SessionTurnPreview is one human-readable user or assistant excerpt shown in
@@ -50,7 +59,11 @@ type SessionPickerOptions struct {
 	OnDelete    func(item SessionItem)
 	OnRename    func(item SessionItem, newName string) error
 	LoadPreview func(id string, onReady func(SessionPreview))
-	OnCancel    func()
+	// SearchContent scans conversations for query off the UI loop and calls
+	// onReady exactly once, on the UI loop. A newer query supersedes an older
+	// one, so delayed answers may be dropped by the picker.
+	SearchContent func(query string, onReady func([]SessionMatch, error))
+	OnCancel      func()
 }
 
 // SessionPicker renders a near-fullscreen Master-Detail conversation browser
@@ -79,6 +92,14 @@ type SessionPicker struct {
 
 	previews map[string]*SessionPreview
 	loading  map[string]bool
+
+	// Content search state: matches belong to searchQuery, and
+	// searchGeneration drops answers for a query the user already changed.
+	content          map[string][]string
+	searchQuery      string
+	searching        bool
+	searchFailed     bool
+	searchGeneration uint64
 
 	now          func() time.Time
 	rowItemIndex []int // maps body-relative row index -> filtered index (-1 for spacers/indicators)
@@ -163,10 +184,12 @@ func (p *SessionPicker) applyFilter() {
 	} else {
 		p.filtered = p.filtered[:0]
 		for _, it := range p.items {
-			if strings.Contains(strings.ToLower(it.Title), q) ||
+			it.Snippets = p.sessionSnippets(it.ID)
+			matched := strings.Contains(strings.ToLower(it.Title), q) ||
 				strings.Contains(strings.ToLower(it.Preview), q) ||
 				strings.Contains(strings.ToLower(it.Model), q) ||
-				strings.Contains(strings.ToLower(it.ID), q) {
+				strings.Contains(strings.ToLower(it.ID), q)
+			if matched || len(it.Snippets) > 0 {
 				p.filtered = append(p.filtered, it)
 			}
 		}
@@ -177,6 +200,76 @@ func (p *SessionPicker) applyFilter() {
 	if p.offset > p.cursor {
 		p.offset = p.cursor
 	}
+}
+
+// selectedID is the session under the cursor, or empty.
+func (p *SessionPicker) selectedID() string {
+	if p.cursor >= 0 && p.cursor < len(p.filtered) {
+		return p.filtered[p.cursor].ID
+	}
+	return ""
+}
+
+// restoreSelection keeps the cursor on id when async results reshuffle rows.
+func (p *SessionPicker) restoreSelection(id string) {
+	if id == "" {
+		return
+	}
+	for i, it := range p.filtered {
+		if it.ID == id {
+			p.cursor = i
+			if p.offset > p.cursor {
+				p.offset = p.cursor
+			}
+			return
+		}
+	}
+}
+
+// sessionSnippets returns excerpts only while they answer the current query.
+func (p *SessionPicker) sessionSnippets(id string) []string {
+	if p.searchQuery == "" || p.searchQuery != strings.ToLower(strings.TrimSpace(p.query)) {
+		return nil
+	}
+	return p.content[id]
+}
+
+// requestContentSearch supersedes any in-flight scan and starts one for the
+// current query. Results arrive asynchronously through SearchContent.
+func (p *SessionPicker) requestContentSearch() {
+	query := strings.ToLower(strings.TrimSpace(p.query))
+	p.searchGeneration++
+	generation := p.searchGeneration
+	p.content, p.searchQuery = nil, ""
+	if p.searchFailed {
+		p.status, p.statusErr, p.searchFailed = "", false, false
+	}
+	if query == "" || p.opts.SearchContent == nil {
+		p.searching = false
+		return
+	}
+	p.searching = true
+	p.opts.SearchContent(query, func(matches []SessionMatch, err error) {
+		if p.searchGeneration != generation {
+			return
+		}
+		p.searching = false
+		if err != nil {
+			p.searchFailed = true
+			p.SetStatus("Content search failed: "+err.Error(), true)
+			return
+		}
+		selected := p.selectedID()
+		p.searchQuery = query
+		p.content = make(map[string][]string, len(matches))
+		for _, match := range matches {
+			p.content[match.ID] = match.Snippets
+		}
+		p.applyFilter()
+		p.restoreSelection(selected)
+		p.ensureSelectedPreview()
+		p.Invalidate()
+	})
 }
 
 func (p *SessionPicker) move(delta int) {
@@ -259,6 +352,7 @@ func (p *SessionPicker) HandleKey(e term.KeyEvent) tui.KeyResult {
 		if p.query != "" {
 			p.query = ""
 			p.applyFilter()
+			p.requestContentSearch()
 			p.ensureSelectedPreview()
 			p.Invalidate()
 			return tui.KeyResult{Handled: true, Render: true}
@@ -338,6 +432,7 @@ func (p *SessionPicker) HandleKey(e term.KeyEvent) tui.KeyResult {
 			runes := []rune(p.query)
 			p.query = string(runes[:len(runes)-1])
 			p.applyFilter()
+			p.requestContentSearch()
 			p.ensureSelectedPreview()
 			p.Invalidate()
 		}
@@ -348,6 +443,7 @@ func (p *SessionPicker) HandleKey(e term.KeyEvent) tui.KeyResult {
 		p.confirmDelID = ""
 		p.query += string(e.Rune)
 		p.applyFilter()
+		p.requestContentSearch()
 		p.ensureSelectedPreview()
 		p.Invalidate()
 		return tui.KeyResult{Handled: true, Render: true}
@@ -407,10 +503,11 @@ func sessionBodyBudget(viewportHeight int, split bool) int {
 }
 
 func sessionEntryHeight(it SessionItem) int {
+	h := 2 // title + blank breathing row
 	if it.Preview != "" {
-		return 3 // title + preview + blank breathing row
+		h++ // preview
 	}
-	return 2 // title + blank breathing row
+	return h + len(it.Snippets)
 }
 
 func (p *SessionPicker) Render(ctx tui.RenderContext, width int) tui.Lines {
@@ -504,6 +601,9 @@ func (p *SessionPicker) Render(ctx tui.RenderContext, width int) tui.Lines {
 			hints = "Type new name · Enter save · Ctrl+U clear · Esc cancel"
 		} else if p.query != "" {
 			searchCount = fmt.Sprintf("(%d/%d)", len(p.filtered), len(p.items))
+			if p.searching {
+				searchCount += " searching…"
+			}
 		}
 
 		footerNeed := len(footer)
@@ -542,6 +642,9 @@ func (p *SessionPicker) renderListColumn(th *theme.Theme, colW, budget int, now 
 		msg := "No saved sessions in this workspace."
 		if p.query != "" {
 			msg = "No saved sessions match the filter."
+			if p.searching {
+				msg = "Searching conversations…"
+			}
 		}
 		rows = append(rows, "  "+th.Fg(th.Dim, msg))
 		p.rowItemIndex = append(p.rowItemIndex, -1)
@@ -594,12 +697,12 @@ func (p *SessionPicker) renderListColumn(th *theme.Theme, colW, budget int, now 
 			break
 		}
 		selected := end == p.cursor
-		row1, row2 := renderSessionRow(th, it, selected, colW, now, showMsgCount)
-		rows = append(rows, row1)
-		p.rowItemIndex = append(p.rowItemIndex, end)
-		avail--
-		if row2 != "" && avail > reserve {
-			rows = append(rows, row2)
+		rendered := renderSessionRows(th, it, selected, colW, now, showMsgCount)
+		if need < h && len(rendered) > 0 {
+			rendered = rendered[:len(rendered)-1] // tight last row: drop its least important line
+		}
+		for _, row := range rendered {
+			rows = append(rows, row)
 			p.rowItemIndex = append(p.rowItemIndex, end)
 			avail--
 		}
@@ -831,7 +934,7 @@ func formatCompactFooter(it SessionItem, headerWorkspace string, innerW int) str
 	return "   " + ansi.Truncate(strings.Join(parts, " · "), max(1, innerW-3), "…")
 }
 
-func renderSessionRow(th *theme.Theme, it SessionItem, selected bool, innerW int, now time.Time, showMsgCount bool) (row1, row2 string) {
+func renderSessionRows(th *theme.Theme, it SessionItem, selected bool, innerW int, now time.Time, showMsgCount bool) []string {
 	// Build flush-right metadata spans (never truncated).
 	type metaItem struct {
 		text  string
@@ -900,19 +1003,27 @@ func renderSessionRow(th *theme.Theme, it SessionItem, selected bool, innerW int
 			}
 			spans = append(spans, surfaceSpan{text: m.text, style: th.Style().Fg(m.color)})
 		}
-		row1 = renderSurfaceRow(th, innerW, spans...)
+		row1 := renderSurfaceRow(th, innerW, spans...)
 
+		rows := []string{row1}
+		lineRoom := max(1, innerW-prefixW-padR)
 		if it.Preview != "" {
-			prevRoom := max(1, innerW-prefixW-padR)
-			prevText := ansi.Truncate(it.Preview, prevRoom, "…")
-			row2 = renderSurfaceRow(th, innerW,
+			rows = append(rows, renderSurfaceRow(th, innerW,
 				surfaceSpan{text: " ", style: th.Style()},
 				surfaceSpan{text: "▎", style: th.Style().Fg(th.Focus)},
 				surfaceSpan{text: " ", style: th.Style()},
-				surfaceSpan{text: prevText, style: th.Style().Fg(th.Muted)},
-			)
+				surfaceSpan{text: ansi.Truncate(it.Preview, lineRoom, "…"), style: th.Style().Fg(th.Muted)},
+			))
 		}
-		return row1, row2
+		for _, snippet := range it.Snippets {
+			rows = append(rows, renderSurfaceRow(th, innerW,
+				surfaceSpan{text: " ", style: th.Style()},
+				surfaceSpan{text: "▎", style: th.Style().Fg(th.Focus)},
+				surfaceSpan{text: " ", style: th.Style()},
+				surfaceSpan{text: ansi.Truncate(snippet, lineRoom, "…"), style: th.Style().Fg(th.Dim)},
+			))
+		}
+		return rows
 	}
 
 	var metaParts []string
@@ -929,16 +1040,19 @@ func renderSessionRow(th *theme.Theme, it SessionItem, selected bool, innerW int
 	if it.Named {
 		styledTitle = th.Style().Fg(th.Text).Bold().Render(titleText)
 	}
-	row1 = "   " + nameMark + styledTitle + strings.Repeat(" ", gap) + metaStr + " "
+	row1 := "   " + nameMark + styledTitle + strings.Repeat(" ", gap) + metaStr + " "
 	if ansi.Width(row1) > innerW {
 		row1 = ansi.Truncate(row1, innerW, "…")
 	}
+	rows := []string{row1}
+	lineRoom := max(1, innerW-prefixW-padR)
 	if it.Preview != "" {
-		prevRoom := max(1, innerW-prefixW-padR)
-		prevText := ansi.Truncate(it.Preview, prevRoom, "…")
-		row2 = "   " + th.Fg(th.Dim, prevText)
+		rows = append(rows, "   "+th.Fg(th.Dim, ansi.Truncate(it.Preview, lineRoom, "…")))
 	}
-	return row1, row2
+	for _, snippet := range it.Snippets {
+		rows = append(rows, "   "+th.Fg(th.Dim, ansi.Truncate(snippet, lineRoom, "…")))
+	}
+	return rows
 }
 
 func formatRelativeSessionTime(t, now time.Time) string {
