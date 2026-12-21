@@ -107,6 +107,7 @@ Configuration and supporting capabilities:
 | `internal/infra/confdir` | `infrastructure` | Shared `.san` configuration directory naming, and scanning config folders through symlinks. |
 | `internal/infra/atomicfile` | `infrastructure` | Temp-file-then-rename file replacement, so a reader never sees a half-written file. |
 | `internal/shellengine` | `infrastructure` | Persistent shell pool wired into Bash, read-only Go fast paths, output compaction, resource locks, watchdog kills, and early-abort stream hooks. |
+| `internal/sandbox` | `infrastructure` | OS-level sandbox wrapper for local shell commands: seatbelt (`sandbox-exec`) on macOS, bubblewrap (`bwrap`) on Linux. |
 
 ## Ownership Rule
 

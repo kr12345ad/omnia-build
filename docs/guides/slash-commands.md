@@ -44,6 +44,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/flow` | Describe a goal to generate a blueprint for Review; `run <name>` launches a saved blueprint. Inspect, retry and stop through explicit subcommands. |
 | `/search` | Select search engine for web search |
 | `/settings` | Configure appearance, permissions and other settings |
+| `/sandbox` | Confine local shell commands at the OS level: `/sandbox [off\|read-only\|workspace-write]`, `/sandbox network on\|off`; no argument shows the current mode. Persists to `~/.san/settings.json` |
 | `/autopilot` | Configure the autopilot copilot (steers, system prompt, mission) |
 | `/goal` | State a goal and let autopilot drive until it's met (`/goal <text>`, `/goal clear`) |
 | `/name` | Name this session; in a group also sets your member name (`--role TEXT`) |
@@ -79,6 +80,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
   the values available for the current model. `/think ultra` selects a catalog
   effort; it does not enable Codex Ultra's multi-agent mode.
 - `/context` prints a stacked bar and a per-category breakdown into the transcript. The status bar's `X/Y` context figure says how full the window is; `/context` says what filled it. The total is the provider's measured size of the last call — its prompt plus its reply, which the next call sends back. The split across categories is estimated and scaled to that total.
+- `/sandbox` reports the active mode, network setting, and backend. `/sandbox read-only` and `/sandbox workspace-write` confine subsequent local shell calls; `read-only` permits reads and execution but only device and temp writes, while `workspace-write` also permits writes under the workspace. `/sandbox network off` denies network access inside the sandbox. The mode persists across sessions in `~/.san/settings.json`. On a platform without a backend (or Linux without `bwrap`), the command warns and shell calls are refused while a mode is set rather than running unconfined.
 - `/loop` has a dedicated reference page: see [Loop Scheduling Command](./loop.md).
 
 ## Importing setup from other agents

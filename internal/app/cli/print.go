@@ -119,6 +119,7 @@ func buildPrintParams(cwd, personaName string) (runtime.BuildParams, error) {
 		DocsDir:          runtime.EnsureDocsDir(),
 		Persona:          parts,
 		DisabledTools:    disabled,
+		SandboxProfile:   setting.New(settings).SandboxProfile,
 		// Headless uses the same effective policy; prompts become refusals.
 		PermissionRules:  policy.Decide,
 		CanApproveByHook: policy.CanApproveByHook,

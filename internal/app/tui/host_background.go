@@ -271,6 +271,7 @@ func (h *Host) syncAutoSkill() {
 		Provider:       h.provider,
 		ModelID:        modelID,
 		ThinkingEffort: h.thinkingEffort,
+		SandboxProfile: h.sandboxProfile,
 	})
 }
 

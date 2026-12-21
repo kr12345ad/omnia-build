@@ -19,7 +19,12 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/infra/proc"
+	"github.com/genai-io/san/internal/sandbox"
 )
+
+// wrapSandboxArgv is the OS sandbox wrapper. It is a variable so tests can
+// substitute a stub without depending on the host's sandbox backend.
+var wrapSandboxArgv = sandbox.Wrap
 
 type shellKind int
 
@@ -192,7 +197,7 @@ func (s *Session) ensureProc() (*sessionProc, error) {
 			return s.proc, nil
 		}
 	}
-	sp, err := startSessionProc(s.spec, s.cwd, s.cfg.Env)
+	sp, err := startSessionProc(s.spec, s.cwd, s.cfg.Env, s.cfg.Sandbox, s.cfg.Workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -668,7 +673,7 @@ type sessionProc struct {
 	killOnce sync.Once
 }
 
-func startSessionProc(spec shellSpec, dir string, env []string) (*sessionProc, error) {
+func startSessionProc(spec shellSpec, dir string, env []string, profile sandbox.Profile, workspace string) (*sessionProc, error) {
 	inR, inW, err := os.Pipe()
 	if err != nil {
 		return nil, fmt.Errorf("shellengine: pipe: %w", err)
@@ -697,6 +702,14 @@ func startSessionProc(spec shellSpec, dir string, env []string) (*sessionProc, e
 	}
 
 	cmd := exec.Command(spec.path, spec.args...)
+	if profile.Enabled() {
+		_, wrapped, ok, reason := wrapSandboxArgv(profile, workspace, append([]string{spec.path}, spec.args...))
+		if !ok {
+			closeAll()
+			return nil, fmt.Errorf("shellengine: sandbox unavailable: %s", reason)
+		}
+		cmd = exec.Command(wrapped[0], wrapped[1:]...)
+	}
 	cmd.Dir = dir
 	cmd.Env = env
 	cmd.Stdin = inR

@@ -19,6 +19,7 @@ import (
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/plugin"
 	"github.com/genai-io/san/internal/runtime/reminder"
+	"github.com/genai-io/san/internal/sandbox"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/skill"
@@ -127,6 +128,10 @@ type BuildParams struct {
 	// output or SDK Details, synchronously before ToolEnd. Hosts retain them by
 	// call ID until PostTool. Must be concurrency-safe; nil uses the TUI store.
 	ToolResponse func(callID string, response any)
+
+	// SandboxProfile supplies the OS sandbox for locally executed shell
+	// commands. Nil, or a profile in off mode, runs them unconfined.
+	SandboxProfile func() sandbox.Profile
 }
 
 // EnsureDocsDir materializes San's embedded documentation under ~/.san/docs
@@ -261,6 +266,9 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 				ctx = plugin.WithRoot(ctx, p.PluginRoot())
 			}
 			ctx = fs.WithShellEnvProvider(ctx, plugin.PluginEnv)
+		}
+		if p.SandboxProfile != nil {
+			ctx = sandbox.WithProfile(ctx, p.SandboxProfile())
 		}
 		meta := runtimeMeta
 		meta.ProjectDir = cwdFunc()

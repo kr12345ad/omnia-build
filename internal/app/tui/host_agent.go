@@ -212,14 +212,15 @@ func (h *Host) promptParams() runtime.BuildParams {
 		mcpTools = mcp.AsCoreTools(h.mcp.ToolSchemas(), h.mcp)
 	}
 	return runtime.BuildParams{
-		CWD:           h.cwd,
-		Persona:       h.personaPrompt(),
-		DisabledTools: h.effectiveDisabledTools(),
-		MCPTools:      mcpTools,
-		AutoMemory:    h.currentAutoMemory(),
-		Skills:        h.skills,
-		GroupRoster:   group.Roster,
-		DocsDir:       runtime.EnsureDocsDir(),
+		CWD:            h.cwd,
+		Persona:        h.personaPrompt(),
+		DisabledTools:  h.effectiveDisabledTools(),
+		MCPTools:       mcpTools,
+		AutoMemory:     h.currentAutoMemory(),
+		Skills:         h.skills,
+		GroupRoster:    group.Roster,
+		DocsDir:        runtime.EnsureDocsDir(),
+		SandboxProfile: h.sandboxProfile,
 	}
 }
 
@@ -315,7 +316,7 @@ func (h *Host) reconfigureAgentTool() {
 	settings := h.settings
 	executor.ConfigureOwner(h.tasks, h.subagents, func(child *session.Session, _ bool, source tool.AgentInteractionSource) tool.Resolver {
 		return newHostWorkerResolver(settings, perms, interactions, child, source)
-	}, nil)
+	}, h.sandboxToolContext)
 
 	parentHooks := h.hooks
 	executor.SetChildHooks(func(owner *session.Session, provider llm.Provider, model string) (hook.Handler, func(llm.Provider, string), func()) {

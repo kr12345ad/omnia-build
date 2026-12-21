@@ -108,6 +108,10 @@ func truncateBatchText(s string, limit int) string {
 }
 
 func (t *ShellTool) executeShellBatch(ctx context.Context, shell proc.Shell, commands []string, description, cwd string, timeout time.Duration, started time.Time) toolresult.ToolResult {
+	profile := shellSandbox(ctx)
+	if err := requireSandbox(profile); err != nil {
+		return toolresult.NewErrorResult(t.Name(), err.Error())
+	}
 	results := make([]shellBatchItem, len(commands))
 	sem := make(chan struct{}, min(len(commands), maxShellBatchCommands))
 	env := shellEnv(ctx)
@@ -133,6 +137,8 @@ func (t *ShellTool) executeShellBatch(ctx context.Context, shell proc.Shell, com
 				Env:            env,
 				Timeout:        -1,
 				MaxOutputBytes: maxShellOutputBytes,
+				Sandbox:        profile,
+				Workspace:      cwd,
 			})
 			if err != nil {
 				item.Err = err

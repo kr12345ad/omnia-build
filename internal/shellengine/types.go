@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/genai-io/san/internal/sandbox"
 )
 
 const (
@@ -108,6 +110,14 @@ type Config struct {
 	// Locks shares a lock table between pools or with callers. Nil makes the
 	// Pool own a private table.
 	Locks *Locks
+	// Sandbox confines the persistent shell with the OS sandbox when its mode
+	// is not off. A session that cannot be sandboxed fails to start rather
+	// than running unconfined.
+	Sandbox sandbox.Profile
+	// Workspace is the writable root handed to the sandbox in
+	// workspace-write mode. Empty leaves only the sandbox's temp paths
+	// writable.
+	Workspace string
 }
 
 // Result is the outcome of one command, whether it ran in a shell or on a Go

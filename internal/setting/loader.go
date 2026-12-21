@@ -314,6 +314,12 @@ func UpdateLastOperationMode(mode OperationMode) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.LastOperationMode = mode.PersistenceName() })
 }
 
+// UpdateSandboxAt persists the shell sandbox configuration at the requested
+// settings level, rewriting only the sandbox block.
+func UpdateSandboxAt(cfg SandboxSettings, scope Scope) error {
+	return updateSettingsFile(scope, func(d *Data) { d.Sandbox = cfg })
+}
+
 // AutoPilotPresetDir is the folder where /autopilot Export saves named configs
 // and Import reads them — a shared, non-session space for reusable presets.
 func AutoPilotPresetDir() string {

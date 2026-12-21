@@ -124,6 +124,10 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
                            +-- ask   --> approval, or deny if unavailable
   ```
 
+- [Shell sandbox](packages/sandbox.md) — Adds an optional OS boundary beneath permission decisions for locally executed shell commands. Seatbelt on macOS and bubblewrap on Linux can make the filesystem read-only, limit writes to the workspace, and cut network access. Remote tools, non-shell tools, and interactive prompt-answering runs are outside it.
+
+  `Shell call --> [sandboxed argv] --> confined process`
+
 ## Interaction and inspection
 
 - [Aside](concepts/aside.md) — A focused model call outside the main conversation. See when Auto Memory, Auto Skill, By the Way, AutoPilot, Recap, Suggestion, and Flow Draft run and what they return.

@@ -49,6 +49,10 @@ func mergeSettings(base, overlay *Data) *Data {
 	result.AutoPilot = mergeAutoPilot(base.AutoPilot, overlay.AutoPilot)
 	result.LastOperationMode = coalesce(overlay.LastOperationMode, base.LastOperationMode)
 	result.Recipe = mergeRecipeSettings(base.Recipe, overlay.Recipe)
+	result.Sandbox = SandboxSettings{
+		Mode:    coalesce(overlay.Sandbox.Mode, base.Sandbox.Mode),
+		Network: coalescePtr(overlay.Sandbox.Network, base.Sandbox.Network),
+	}
 
 	return result
 }
