@@ -25,6 +25,7 @@ const (
 		"  /marketplace installed       show installed MCP servers\n" +
 		"  /marketplace install <id> [KEY=value ...]\n" +
 		"  /marketplace info <id>       show server details and environment variables\n" +
+		"  /marketplace test <name|id>  probe an installed server and report its health\n" +
 		"  /marketplace remove <name>   remove an installed MCP server"
 )
 
@@ -81,6 +82,8 @@ func (h *Host) handleMarketplaceCommand(args string) {
 		h.handleMarketplaceRemoveCommand(strings.Join(tokens[1:], " "))
 	case "info", "show":
 		h.handleMarketplaceInfoCommand(strings.Join(tokens[1:], " "))
+	case "test", "check", "health":
+		h.handleMarketplaceTestCommand(strings.Join(tokens[1:], " "))
 	case "help", "--help", "-h":
 		h.addNotice(chat.NoticeInfo, marketplaceUsage)
 	default:
@@ -167,6 +170,7 @@ func (h *Host) handleMarketplaceRemoveCommand(query string) {
 		h.addNotice(chat.NoticeError, fmt.Sprintf("Failed to remove MCP server %s: %v", name, err))
 		return
 	}
+	delete(h.marketplaceHealth, name)
 	h.syncMCPTools()
 	h.addNotice(chat.NoticeSuccess, "Removed MCP server "+name)
 }
@@ -239,6 +243,137 @@ func (h *Host) handleMarketplaceInfoCommand(query string) {
 	h.addNotice(chat.NoticeInfo, b.String())
 }
 
+func (h *Host) handleMarketplaceTestCommand(query string) {
+	if h.mcp == nil {
+		h.addNotice(chat.NoticeWarning, "MCP service unavailable.")
+		return
+	}
+	query = strings.TrimSpace(query)
+	if query == "" {
+		h.addNotice(chat.NoticeInfo, marketplaceUsage)
+		return
+	}
+	name := query
+	if _, ok := h.mcp.Config(name); !ok {
+		name = ""
+		if catalog, err := mcp.LoadMarketplaceCatalog(); err == nil {
+			if server, err := mcp.MarketplaceFindServer(catalog, query); err == nil {
+				if installed, ok := h.installedServerForCatalog(server); ok {
+					name = installed
+				}
+			}
+		}
+		if name == "" {
+			h.addNotice(chat.NoticeWarning, "MCP server not installed: "+query)
+			return
+		}
+	}
+	h.startMarketplaceHealthCheck(name, h.addNotice(chat.NoticeInfo, "Testing MCP server "+name+"…"))
+}
+
+// marketplaceHealthEntry is the last health probe for one installed server.
+type marketplaceHealthEntry struct {
+	checking bool
+	result   mcp.HealthResult
+}
+
+// marketplaceHealthBadge is the short badge on an Installed row: absent until
+// the server has been tested, then in flight, ok, or error.
+func marketplaceHealthBadge(entry marketplaceHealthEntry) string {
+	switch {
+	case entry.checking:
+		return "… checking"
+	case entry.result.OK:
+		return "✓ ok"
+	default:
+		return "✗ error"
+	}
+}
+
+// marketplaceHealthSummary is the status line (or notice) text for a result.
+func marketplaceHealthSummary(name string, result mcp.HealthResult) (string, bool) {
+	if result.OK {
+		noun := "tools"
+		if result.ToolCount == 1 {
+			noun = "tool"
+		}
+		return fmt.Sprintf("✓ %s healthy · %d %s · %s", name, result.ToolCount, noun, result.Latency.Round(time.Millisecond)), false
+	}
+	reason := strings.TrimSpace(result.Err)
+	if reason == "" {
+		reason = "no response"
+	}
+	return fmt.Sprintf("✗ %s unhealthy: %s", name, reason), true
+}
+
+// reloadMarketplacePanel repaints the open marketplace card from current
+// state, preserving its selection and query.
+func (h *Host) reloadMarketplacePanel() {
+	if h.activeMarketplacePanel != nil && h.activeMarketplaceBuild != nil {
+		h.activeMarketplacePanel.Reload(h.activeMarketplaceBuild())
+	}
+}
+
+// startMarketplaceHealthCheck probes an installed server and updates its row,
+// or notice for the command form. The probe starts a throwaway connection, so
+// it never disturbs the live one.
+func (h *Host) startMarketplaceHealthCheck(name string, notice *chat.Notice) {
+	if h.mcp == nil {
+		h.addNotice(chat.NoticeWarning, "MCP service unavailable.")
+		return
+	}
+	cfg, ok := h.mcp.Config(name)
+	if !ok {
+		h.addNotice(chat.NoticeWarning, "MCP server not found: "+name)
+		return
+	}
+	if h.marketplaceHealth == nil {
+		h.marketplaceHealth = make(map[string]marketplaceHealthEntry)
+	}
+	if entry := h.marketplaceHealth[name]; entry.checking {
+		if notice != nil {
+			h.updateNotice(notice, chat.NoticeInfo, "Already testing MCP server "+name+"…")
+		} else if h.activeMarketplacePanel != nil {
+			h.activeMarketplacePanel.SetStatus("Already testing MCP server "+name+"…", false)
+		}
+		return
+	}
+	h.marketplaceHealth[name] = marketplaceHealthEntry{checking: true}
+	h.reloadMarketplacePanel()
+
+	check := h.marketplaceHealthFn
+	probe := func() mcp.HealthResult {
+		if check != nil {
+			return check(context.Background(), cfg, mcp.DefaultHealthTimeout)
+		}
+		return mcp.CheckHealth(context.Background(), cfg, mcp.DefaultHealthTimeout)
+	}
+	finish := func(result mcp.HealthResult) {
+		h.marketplaceHealth[name] = marketplaceHealthEntry{result: result}
+		h.reloadMarketplacePanel()
+		text, isErr := marketplaceHealthSummary(name, result)
+		if notice != nil {
+			kind := chat.NoticeSuccess
+			if isErr {
+				kind = chat.NoticeError
+			}
+			h.updateNotice(notice, kind, text)
+		} else if h.activeMarketplacePanel != nil {
+			h.activeMarketplacePanel.SetStatus(text, isErr)
+		}
+		h.engine.RequestRender()
+	}
+	if check != nil {
+		// Deterministic in tests, the same way mcpConnectFn bypasses the goroutine.
+		finish(probe())
+		return
+	}
+	go func() {
+		result := probe()
+		h.engine.Update(func() { finish(result) })
+	}()
+}
+
 func (h *Host) openMarketplacePanel(query string, tab int, status, selectedID string) {
 	if h.mcp == nil {
 		h.addNotice(chat.NoticeWarning, "MCP service unavailable.")
@@ -268,8 +403,8 @@ func (h *Host) openMarketplacePanel(query string, tab int, status, selectedID st
 		ShowInlineDesc: true,
 		SearchHint:     "Search name, id, command, category, or runtime...",
 		EmptyMessage:   "No MCP servers match",
-		Hints:          "↑/↓ navigate · Enter install/connect · Tab switch · Ctrl+E setup · Ctrl+D remove · Esc close",
-		Shortcuts:      map[rune]string{'e': "configure", 'd': "uninstall"},
+		Hints:          "↑/↓ navigate · Enter install/connect · Tab switch · Ctrl+T test · Ctrl+E setup · Ctrl+D remove · Esc close",
+		Shortcuts:      map[rune]string{'e': "configure", 'd': "uninstall", 't': "test"},
 		ConfirmActions: map[string]string{"uninstall": "remove"},
 		OnAction: func(row overlay.ListRow, key string) {
 			switch key {
@@ -351,10 +486,23 @@ func (h *Host) openMarketplacePanel(query string, tab int, status, selectedID st
 					panel.SetStatus("Remove failed: "+err.Error(), true)
 					return
 				}
+				delete(h.marketplaceHealth, name)
 				h.syncMCPTools()
 				panel.Reload(build())
 				panel.SetStatus("Removed MCP server "+name, false)
 				h.engine.RequestRender()
+			case "test":
+				name := ""
+				if row.Tab == 1 {
+					name = strings.TrimPrefix(row.ID, "mcp:")
+				} else if server, ok := byID[row.ID]; ok {
+					name, _ = h.installedServerForCatalog(server)
+				}
+				if name == "" {
+					panel.SetStatus("MCP server is not installed", true)
+					return
+				}
+				h.startMarketplaceHealthCheck(name, nil)
 			}
 		},
 		OnCancel: h.dismissOverlay,
@@ -474,6 +622,17 @@ func (h *Host) buildMarketplaceRows(entries []marketplaceCatalogEntry, index map
 			row.Error = true
 			row.Description = "Error: " + server.Error
 		}
+		if entry, ok := h.marketplaceHealth[name]; ok {
+			row.StateLabel += " · " + marketplaceHealthBadge(entry)
+			switch {
+			case entry.checking:
+				row.Warning = true
+			case entry.result.OK:
+				row.Enabled = true
+			default:
+				row.Error = true
+			}
+		}
 		var search strings.Builder
 		search.WriteString(name)
 		search.WriteByte(' ')
@@ -481,7 +640,7 @@ func (h *Host) buildMarketplaceRows(entries []marketplaceCatalogEntry, index map
 		search.WriteByte(' ')
 		search.WriteString(scope)
 		search.WriteByte(' ')
-		search.WriteString(string(server.Status))
+		search.WriteString(row.StateLabel)
 		if catalogServer, ok := index[mcp.MarketplaceCommandKeyForConfig(cfg)]; ok {
 			if row.Description == "" {
 				row.Description = catalogServer.Description
@@ -788,6 +947,7 @@ func (h *Host) saveMarketplaceServerConfig(name string, server mcp.MarketplaceSe
 	if err := h.mcp.AddServer(name, cfg, scope); err != nil {
 		return err
 	}
+	delete(h.marketplaceHealth, name)
 	h.mcp.Disconnect(name)
 	h.connectMarketplaceMCP(name,
 		"Updating MCP server "+name+"…",

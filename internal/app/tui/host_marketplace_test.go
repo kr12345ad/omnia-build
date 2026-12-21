@@ -382,3 +382,98 @@ func TestMarketplaceCommandInstallWithEnvAndRemove(t *testing.T) {
 		t.Fatalf("anki install notice missing:\n%s", screen)
 	}
 }
+
+func TestMarketplaceHealthBadgeAndCtrlT(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	secret.ResetDefault()
+	t.Cleanup(secret.ResetDefault)
+	h, ht := newMarketplaceTestHost(t, 120, 40)
+
+	if err := h.mcp.AddServer("health-srv", mcp.ServerConfig{
+		Name: "health-srv", Type: mcp.TransportSTDIO, Command: "fake-health-server",
+	}, mcp.ScopeUser); err != nil {
+		t.Fatalf("AddServer: %v", err)
+	}
+
+	var probed string
+	h.marketplaceHealthFn = func(_ context.Context, cfg mcp.ServerConfig, timeout time.Duration) mcp.HealthResult {
+		probed = cfg.Name
+		if timeout != mcp.DefaultHealthTimeout {
+			t.Errorf("timeout = %v, want %v", timeout, mcp.DefaultHealthTimeout)
+		}
+		return mcp.HealthResult{OK: true, ToolCount: 3, Latency: 15 * time.Millisecond}
+	}
+
+	h.Submit("/marketplace installed")
+	h.Engine().RenderNow()
+	h.Engine().DispatchEvent(term.KeyEvent{Code: term.KeyRune, Rune: 't', Mod: term.ModCtrl})
+	h.Engine().RenderNow()
+	if probed != "health-srv" {
+		t.Fatalf("Ctrl+T probed %q, want health-srv", probed)
+	}
+	screen := strings.Join(ht.ScreenLines(), "\n")
+	if !strings.Contains(screen, "✓ ok") {
+		t.Fatalf("ok badge missing after Ctrl+T:\n%s", screen)
+	}
+
+	// The row badge also reflects an in-flight probe and a failed one.
+	h.marketplaceHealth["health-srv"] = marketplaceHealthEntry{checking: true}
+	h.activeMarketplacePanel.Reload(h.activeMarketplaceBuild())
+	h.Engine().RenderNow()
+	if screen = strings.Join(ht.ScreenLines(), "\n"); !strings.Contains(screen, "… checking") {
+		t.Fatalf("checking badge missing:\n%s", screen)
+	}
+	h.marketplaceHealth["health-srv"] = marketplaceHealthEntry{result: mcp.HealthResult{Err: "boom"}}
+	h.activeMarketplacePanel.Reload(h.activeMarketplaceBuild())
+	h.Engine().RenderNow()
+	if screen = strings.Join(ht.ScreenLines(), "\n"); !strings.Contains(screen, "✗ error") {
+		t.Fatalf("error badge missing:\n%s", screen)
+	}
+}
+
+func TestMarketplaceTestCommand(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	secret.ResetDefault()
+	t.Cleanup(secret.ResetDefault)
+	h, ht := newMarketplaceTestHost(t, 120, 40)
+
+	if err := h.mcp.AddServer("health-srv", mcp.ServerConfig{
+		Name: "health-srv", Type: mcp.TransportSTDIO, Command: "fake-health-server",
+	}, mcp.ScopeUser); err != nil {
+		t.Fatalf("AddServer: %v", err)
+	}
+
+	h.marketplaceHealthFn = func(_ context.Context, _ mcp.ServerConfig, _ time.Duration) mcp.HealthResult {
+		return mcp.HealthResult{OK: true, ToolCount: 4, Latency: 5 * time.Millisecond}
+	}
+	h.Submit("/marketplace test health-srv")
+	h.Engine().RenderNow()
+	screen := strings.Join(ht.ScreenLines(), "\n")
+	if !strings.Contains(screen, "healthy") || !strings.Contains(screen, "4 tools") {
+		t.Fatalf("healthy result missing:\n%s", screen)
+	}
+
+	h.marketplaceHealthFn = func(_ context.Context, _ mcp.ServerConfig, _ time.Duration) mcp.HealthResult {
+		return mcp.HealthResult{Err: "connection refused"}
+	}
+	h.Submit("/marketplace test health-srv")
+	h.Engine().RenderNow()
+	screen = strings.Join(ht.ScreenLines(), "\n")
+	if !strings.Contains(screen, "unhealthy") || !strings.Contains(screen, "connection refused") {
+		t.Fatalf("unhealthy result missing:\n%s", screen)
+	}
+
+	h.Submit("/marketplace test does-not-exist-xyz")
+	h.Engine().RenderNow()
+	if screen = strings.Join(ht.ScreenLines(), "\n"); !strings.Contains(screen, "MCP server not installed") {
+		t.Fatalf("missing not-installed notice:\n%s", screen)
+	}
+
+	h.Submit("/marketplace test")
+	h.Engine().RenderNow()
+	if screen = strings.Join(ht.ScreenLines(), "\n"); !strings.Contains(screen, "/marketplace test") {
+		t.Fatalf("usage missing the test line:\n%s", screen)
+	}
+}

@@ -75,6 +75,16 @@ stdio `ServerConfig` from the catalog command plus non-empty env values, and
 `/marketplace` command uses these helpers to browse/search, prompt for env
 values, install to the user scope, connect, configure, and remove servers.
 
+`mcp.CheckHealth(ctx, ServerConfig, timeout)` probes an installed server without
+touching its live connection: it starts a throwaway `Client`, performs the MCP
+initialize handshake and `tools/list`, and always tears the child process down.
+It returns `HealthResult{OK, ToolCount, Latency, Err}`. The probe is bounded by
+`DefaultHealthTimeout` (5s) plus the transport's bounded teardown, so a server
+that never answers cannot hang the UI. The Marketplace shows the result as a
+`… checking` / `✓ ok` / `✗ error` badge on Installed rows (**Ctrl+T** probes the
+highlighted row; `/marketplace test <name|id>` does the same from the command
+line).
+
 ## Tests
 
 ```
@@ -83,6 +93,7 @@ internal/mcp/worktree_config_test.go      — checked-out config, isolated edits
 internal/mcp/server_set_connecting_test.go  — connect/disconnect cycles.
 internal/mcp/hooks_test.go                — lifecycle hook emission.
 internal/mcp/marketplace_test.go          — embedded catalog, filters, keys, env config, lookup.
+internal/mcp/health_test.go               — health probe success, bad command, timeout, and child cleanup.
 ```
 
 ## See Also
