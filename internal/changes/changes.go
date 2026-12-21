@@ -163,6 +163,27 @@ func StagedCount(ctx context.Context, workspace string) (int, error) {
 	return len(strings.Fields(string(out))), nil
 }
 
+// FullDiff renders every pending change as one patch, including the content
+// of untracked files. Binary entries are listed as a comment because they have
+// no textual diff to review.
+func FullDiff(ctx context.Context, workspace string) (string, error) {
+	files, err := Load(ctx, workspace)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, f := range files {
+		if len(f.Hunks) == 0 {
+			fmt.Fprintf(&b, "# %s: %s (binary or empty)\n", f.Path, f.Status)
+			continue
+		}
+		for _, h := range f.Hunks {
+			b.WriteString(f.Patch(h))
+		}
+	}
+	return b.String(), nil
+}
+
 // Diff returns the pending diff for display (empty for untracked-only work).
 func Diff(ctx context.Context, workspace string) (string, error) {
 	out, err := git(ctx, workspace, "diff", "--no-color", "--no-ext-diff", "--no-renames", "--")

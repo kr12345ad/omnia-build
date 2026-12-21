@@ -15,6 +15,7 @@ import (
 	oldchat "github.com/genai-io/san/internal/app/tui/render"
 	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/aside"
+	"github.com/genai-io/san/internal/changes"
 	"github.com/genai-io/san/internal/command"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/core/system"
@@ -300,6 +301,99 @@ func (h *Host) handleBtwCommand(args string) {
 				return
 			}
 			_ = aside.FinishChange(context.Background(), rec, oldchat.SideNotice(question, answer), nil)
+			note.SetAnswer(answer, isErr)
+			h.engine.RequestRender()
+		})
+	}()
+}
+
+// reviewInstructions is the reviewer's standing brief: findings over praise,
+// concrete locations, and no edits of its own.
+const reviewInstructions = `You are a meticulous senior code reviewer. Review the pending changes below as if they were about to be committed. Report, in priority order:
+1. Bugs, regressions, and broken edge cases (with file and line references).
+2. Security, data-loss, or concurrency risks.
+3. Missing tests for the new behavior.
+4. Smaller improvements worth making now.
+Be specific and concise; skip praise and restating the diff. If the changes look sound, say so and list only residual risks.`
+
+// maxReviewDiffBytes keeps one review request within a sane fraction of the
+// context window; the tail is dropped with an explicit note rather than
+// silently sending half a patch.
+const maxReviewDiffBytes = 200_000
+
+// handleReviewCommand asks the model to review the pending diff as an aside,
+// so the main conversation sees neither the diff nor the review.
+func (h *Host) handleReviewCommand(focus string) {
+	diff, err := changes.FullDiff(context.Background(), h.cwd)
+	if err != nil {
+		h.addNotice(chat.NoticeError, "Review unavailable: "+err.Error())
+		return
+	}
+	if strings.TrimSpace(diff) == "" {
+		h.addNotice(chat.NoticeInfo, "No pending changes to review.")
+		return
+	}
+	truncated := false
+	if len(diff) > maxReviewDiffBytes {
+		diff, truncated = diff[:maxReviewDiffBytes], true
+	}
+	client := h.buildLLMClient()
+	if client == nil {
+		h.addNotice(chat.NoticeWarning, input.NoProviderMsg)
+		return
+	}
+	focus = strings.TrimSpace(focus)
+	prompt := "Review these pending changes."
+	if focus != "" {
+		prompt += " Pay special attention to: " + focus + "."
+	}
+	if truncated {
+		prompt += fmt.Sprintf(" The diff was truncated at %d bytes; say so in your review.", maxReviewDiffBytes)
+	}
+	prompt += "\n\n```diff\n" + diff + "\n```"
+
+	owner := h.session
+	snap := aside.NewSnapshot(aside.SnapshotOptions{
+		Client:  client,
+		System:  reviewInstructions,
+		Owner:   owner,
+		Purpose: session.PurposeBtw,
+	}, prompt)
+
+	label := "/review"
+	if focus != "" {
+		label += " " + focus
+	}
+	note := chat.NewSideNote(label)
+	h.activeSideNotes = append(h.activeSideNotes, note)
+	h.layout.Document.Add(note)
+	h.layout.Transcript.ScrollToEnd()
+	h.engine.RequestRender()
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+		resp, err := snap.Complete(ctx)
+		rec := snap.Recording()
+		answer := ""
+		isErr := false
+		if err != nil {
+			answer = "Error: " + err.Error()
+			isErr = true
+		} else if txt := strings.TrimSpace(resp.Content.Text()); txt != "" {
+			answer = txt
+		} else {
+			answer = "(No review generated.)"
+		}
+		h.engine.Update(func() {
+			if idx := slices.Index(h.activeSideNotes, note); idx >= 0 {
+				h.activeSideNotes = slices.Delete(h.activeSideNotes, idx, idx+1)
+			}
+			if owner != h.session {
+				_ = rec.Close()
+				return
+			}
+			_ = aside.FinishChange(context.Background(), rec, oldchat.SideNotice(label, answer), nil)
 			note.SetAnswer(answer, isErr)
 			h.engine.RequestRender()
 		})

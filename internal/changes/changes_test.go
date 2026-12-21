@@ -183,6 +183,21 @@ func TestRevertFileDeletesUntrackedAndRestoresTracked(t *testing.T) {
 	}
 }
 
+func TestFullDiffIncludesUntracked(t *testing.T) {
+	dir := repo(t)
+	write(t, dir, "notes.txt", strings.Replace(baseContent(), "line 02", "edited 02", 1))
+	write(t, dir, "fresh.txt", "brand new\n")
+	diff, err := FullDiff(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("FullDiff: %v", err)
+	}
+	for _, want := range []string{"-line 02", "+edited 02", "+++ b/fresh.txt", "+brand new"} {
+		if !strings.Contains(diff, want) {
+			t.Errorf("diff missing %q:\n%s", want, diff)
+		}
+	}
+}
+
 func TestBinaryFile(t *testing.T) {
 	dir := repo(t)
 	write(t, dir, "blob.bin", "\x00\x01\x02")

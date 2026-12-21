@@ -13,6 +13,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/persona` | Switch the active persona (alias: `/identity`) |
 | `/clear` | Clear chat history |
 | `/undo` | Revert the last user turn, the messages after it, and the file changes made by its tool calls, showing how many messages were reverted above the input bar |
+| `/review` | Ask the model for a second-opinion review of the pending diff (works mid-turn, added to the conversation as an aside). Optional extra focus: `/review security of the token handling` |
 | `/changes` | Review pending Git changes hunk by hunk in a card: Enter shows a hunk's diff, Ctrl+A stages the hunk, Ctrl+R reverts it in the working tree, Ctrl+X discards the whole file, Ctrl+G commits staged hunks; `/changes diff` prints the diff and `/changes commit <message>` commits directly |
 | `/team` | Run parallel agents in isolated git worktrees (`/team <n> <task>`), then review and merge the winner: `/team list` opens the card (Enter full diff, Ctrl+M merge, Ctrl+D discard, Ctrl+S stop); also `/team diff <name>`, `/team merge <name>`, `/team discard <name>`, `/team stop <name>`. Worktrees live under the repo's common git dir on `omnia/team/<name>` branches |
 | `/redo` | Restore the last undone turn, its messages, and its reverted file changes (repeatable for multiple undos) |

@@ -186,7 +186,7 @@ func builtinCommandHandlers() map[string]slashCommandHandler {
 // IsSideCommand reports requests that run outside the main agent, even mid-turn.
 func IsSideCommand(input string) bool {
 	name, _, ok := command.ParseCommand(input)
-	return ok && (name == "btw" || name == "recap" || name == "group")
+	return ok && (name == "btw" || name == "recap" || name == "review" || name == "group")
 }
 
 func (c *SlashCommandController) handleBtwCommand(_ context.Context, args string) (string, tea.Cmd, error) {
