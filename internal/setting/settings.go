@@ -182,8 +182,13 @@ type AutoPilotSettings struct {
 	MissionState MissionState `json:"missionState,omitempty"`
 	// Steers selects which lifecycle points the copilot takes the helm at.
 	Steers SteerSettings `json:"steers,omitzero"`
+	// Autonomous is the NO HUMAN NEEDED mode: every steer is driven by the
+	// judge, nothing ever prompts the human, and the mission runs until the
+	// judge finishes it. Turning it on engages every driving steer and lifts
+	// the continuation cap; turning it off leaves the steers as they are.
+	Autonomous bool `json:"autonomous,omitempty"`
 	// MaxContinuations caps how many times the TurnEnd steer may auto-continue
-	// a finished turn before yielding to the human. 0 = the default cap,
+	// a finished turn before yielding to the human. 0 = no cap,
 	// negative = no cap (see AutoPilotUnlimitedContinuations).
 	MaxContinuations int `json:"maxContinuations,omitempty"`
 	// RecapAfterMinutes is the legacy settings key for recap.afterMinutes.
@@ -266,6 +271,18 @@ func (a *AutoPilotSettings) EngageDriving() {
 	a.MaxContinuations = AutoPilotUnlimitedContinuations
 }
 
+// EngageAutonomous switches on the NO HUMAN NEEDED mode: every steer the
+// judge can answer is on — including permission review, whose explicit off
+// this mode overrides because the user turning it on is the consent — and
+// the continuation cap is lifted. The configuration behind /auto: a running
+// mission finishes or reports a blocker, but never waits for a person.
+func (a *AutoPilotSettings) EngageAutonomous() {
+	a.EngageDriving()
+	on := true
+	a.Steers.Permission = &on
+	a.Autonomous = true
+}
+
 // ResolvedMaxContinuations returns the configured continuation cap.
 // Meaningless when ContinuationsUnlimited — check that first; it returns the
 // unlimited sentinel so a caller that forgets cannot print a finite budget.
@@ -294,7 +311,7 @@ func (a AutoPilotSettings) Clone() AutoPilotSettings {
 // out of persisted session state and settings files when nothing was configured.
 func (a AutoPilotSettings) IsZero() bool {
 	return a.Model == "" && a.ThinkingEffort == "" && a.SystemPrompt == "" && a.SystemPromptFile == "" &&
-		a.Mission == "" && a.MissionState == "" && a.MaxContinuations == 0 && a.RecapAfterMinutes == 0 &&
+		a.Mission == "" && a.MissionState == "" && !a.Autonomous && a.MaxContinuations == 0 && a.RecapAfterMinutes == 0 &&
 		a.Steers.Suggest == nil && a.Steers.Permission == nil &&
 		!a.Steers.BashPrompt && !a.Steers.Question && !a.Steers.TurnEnd
 }
@@ -309,6 +326,7 @@ func (a AutoPilotSettings) Equal(b AutoPilotSettings) bool {
 		a.SystemPrompt == b.SystemPrompt &&
 		a.SystemPromptFile == b.SystemPromptFile &&
 		a.Mission == b.Mission &&
+		a.Autonomous == b.Autonomous &&
 		a.MaxContinuations == b.MaxContinuations &&
 		resolvedRecapMinutes(a.RecapAfterMinutes) == resolvedRecapMinutes(b.RecapAfterMinutes) &&
 		a.Steers.SuggestOn() == b.Steers.SuggestOn() &&

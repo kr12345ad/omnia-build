@@ -17,6 +17,10 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "flow edit", Description: "Review and edit a saved flow"},
 		{Name: "flow inspect", Description: "Inspect or resume a previous run"},
 	},
+	"auto": {
+		{Name: "auto on", Description: "Engage NO HUMAN NEEDED mode for the current mission"},
+		{Name: "auto off", Description: "Turn NO HUMAN NEEDED mode off and pause the mission"},
+	},
 	"loop": {
 		{Name: "loop once", Description: "Schedule a prompt to run once"},
 		{Name: "loop list", Description: "List scheduled jobs"},

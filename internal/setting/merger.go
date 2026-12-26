@@ -70,6 +70,7 @@ func mergeAutoPilot(base, overlay AutoPilotSettings) AutoPilotSettings {
 		SystemPrompt:      coalesce(overlay.SystemPrompt, base.SystemPrompt),
 		SystemPromptFile:  coalesce(overlay.SystemPromptFile, base.SystemPromptFile),
 		Mission:           coalesce(overlay.Mission, base.Mission),
+		Autonomous:        overlay.Autonomous || base.Autonomous,
 		MaxContinuations:  coalesceInt(overlay.MaxContinuations, base.MaxContinuations),
 		RecapAfterMinutes: coalesceInt(overlay.RecapAfterMinutes, base.RecapAfterMinutes),
 		Steers: SteerSettings{

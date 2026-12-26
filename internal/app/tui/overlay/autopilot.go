@@ -190,12 +190,15 @@ func (r apRow) selectable() bool { return r.kind == apRowEntry || r.kind == apRo
 func (p *Autopilot) rows() []apRow {
 	s := p.snap
 	advanceRow := apRow{
-		kind:   apRowToggle,
-		label:  "Advance mission",
-		on:     s.Steers.TurnEnd,
-		desc:   apContinueLimit(s),
-		idle:   !p.driving,
-		act:    func(p *Autopilot) { p.snap.Steers.TurnEnd = !p.snap.Steers.TurnEnd },
+		kind:  apRowToggle,
+		label: "Advance mission",
+		on:    s.Steers.TurnEnd,
+		desc:  apContinueLimit(s),
+		idle:  !p.driving,
+		act: func(p *Autopilot) {
+			p.snap.Steers.TurnEnd = !p.snap.Steers.TurnEnd
+			p.syncAutonomous()
+		},
 		adjust: apStepContinuations,
 	}
 	if strings.TrimSpace(s.Mission) == "" {
@@ -243,19 +246,39 @@ func (p *Autopilot) rows() []apRow {
 		{
 			kind: apRowToggle, label: "Review tool calls", desc: "within permission rules",
 			on: s.Steers.PermissionOn(), idle: !p.driving,
-			act: func(p *Autopilot) { apFlip(&p.snap.Steers.Permission, p.snap.Steers.PermissionOn()) },
+			act: func(p *Autopilot) {
+				apFlip(&p.snap.Steers.Permission, p.snap.Steers.PermissionOn())
+				p.syncAutonomous()
+			},
 		},
 		{
 			kind: apRowToggle, label: "Shell prompts", desc: "reply to running commands",
 			on: s.Steers.BashPrompt, idle: !p.driving,
-			act: func(p *Autopilot) { p.snap.Steers.BashPrompt = !p.snap.Steers.BashPrompt },
+			act: func(p *Autopilot) {
+				p.snap.Steers.BashPrompt = !p.snap.Steers.BashPrompt
+				p.syncAutonomous()
+			},
 		},
 		{
 			kind: apRowToggle, label: "Answer agent questions", desc: "choose on your behalf",
 			on: s.Steers.Question, idle: !p.driving,
-			act: func(p *Autopilot) { p.snap.Steers.Question = !p.snap.Steers.Question },
+			act: func(p *Autopilot) {
+				p.snap.Steers.Question = !p.snap.Steers.Question
+				p.syncAutonomous()
+			},
 		},
 		advanceRow,
+		{
+			kind: apRowToggle, label: "No human needed", desc: "fully autonomous · never asks you",
+			on: s.Autonomous, idle: !p.driving,
+			act: func(p *Autopilot) {
+				if p.snap.Autonomous {
+					p.snap.Autonomous = false
+				} else {
+					p.snap.EngageAutonomous()
+				}
+			},
+		},
 		{kind: apRowSpacer},
 		{
 			kind: apRowEntry, label: "Save preset…", desc: "reuse this setup in other sessions",
@@ -313,10 +336,23 @@ func apStepContinuations(p *Autopilot, step int) {
 }
 
 func apContinueLimit(s setting.AutoPilotSettings) string {
+	if s.Autonomous {
+		return "no human needed · no limit"
+	}
 	if s.ContinuationsUnlimited() {
 		return "no limit"
 	}
 	return strconv.Itoa(s.ResolvedMaxContinuations()) + "-turn limit"
+}
+
+// syncAutonomous drops NO HUMAN NEEDED when a driving steer it depends on is
+// switched off by hand: the mode is only honest while every steer it needs
+// is on.
+func (p *Autopilot) syncAutonomous() {
+	s := &p.snap
+	if s.Autonomous && !(s.Steers.TurnEnd && s.Steers.BashPrompt && s.Steers.Question && s.Steers.PermissionOn()) {
+		s.Autonomous = false
+	}
 }
 
 func (p *Autopilot) missionValue() string {

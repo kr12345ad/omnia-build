@@ -48,8 +48,9 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/search` | Select search engine for web search |
 | `/settings` | Configure appearance, permissions and other settings |
 | `/sandbox` | Confine local shell commands at the OS level: `/sandbox [off\|read-only\|workspace-write]`, `/sandbox network on\|off`; no argument shows the current mode. Persists to `~/.san/settings.json` |
-| `/autopilot` | Configure the autopilot copilot (steers, system prompt, mission) |
+| `/autopilot` | Configure the autopilot copilot (steers, system prompt, mission, and the **No human needed** fully-autonomous mode) |
 | `/goal` | State a goal and let autopilot drive until it's met (`/goal <text>`, `/goal clear`) |
+| `/auto` | Fully autonomous goal — autopilot drives to done and never asks you anything (`/auto <text>`, `/auto on`, `/auto off`) |
 | `/name` | Name this session; in a group also sets your member name (`--role TEXT`) |
 | `/group` | Team up with your other sessions and message them |
 | `/quit` | Exit the application (`/exit` also works) |

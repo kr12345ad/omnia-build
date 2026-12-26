@@ -8,6 +8,35 @@ import (
 	"github.com/genai-io/san/internal/tool"
 )
 
+func TestAnswerAgentQuestionForcedNeverDefers(t *testing.T) {
+	prompt := &tool.QuestionRequest{Questions: []tool.Question{
+		{Question: "Include tests?", Options: []tool.QuestionOption{{Label: "Yes"}, {Label: "No"}}},
+	}}
+	cases := []struct {
+		name, reply string
+		want        map[int][]string
+	}{
+		{"defer becomes no decision", `{"action":"defer","answers":[]}`, nil},
+		{"forced answer", `{"action":"answer","answers":[{"questionId":"q1","optionIds":["q1-o1"]}]}`, map[int][]string{0: {"Yes"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := &stubProvider{content: tc.reply}
+			got, err := New(provider, "model").AnswerAgentQuestionForced(t.Context(), prompt, Intent{Autonomous: true}, nil, nil)
+			if err != nil {
+				t.Fatalf("forced answer err = %v", err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("forced answers = %v, want %v", got, tc.want)
+			}
+			sent := provider.driver.Last().Messages[0].Text()
+			if !strings.Contains(sent, "NO HUMAN") {
+				t.Fatalf("forced prompt is missing the autonomous instruction:\n%s", sent)
+			}
+		})
+	}
+}
+
 func TestAnswerAgentQuestionValidatesAllSelections(t *testing.T) {
 	prompt := &tool.QuestionRequest{Questions: []tool.Question{
 		{Question: "Include tests?", Options: []tool.QuestionOption{{Label: "Yes"}, {Label: "No"}}},

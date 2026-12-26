@@ -371,7 +371,7 @@ func (h *Host) buildRuntimeParams() runtime.BuildParams {
 			return runtime.PermJudgeResult{}
 		}
 		current := func() bool { return h.autopilotSnap.Load() == rt && h.autopilotEngaged() }
-		return policy.Judge(ctx, name, args, reason, runtime.JudgeSnapshot{
+		result := policy.Judge(ctx, name, args, reason, runtime.JudgeSnapshot{
 			Engaged:        h.autopilotEngaged(),
 			Enabled:        rt.cfg.Steers.PermissionOn(),
 			CWD:            rt.cwd,
@@ -383,6 +383,17 @@ func (h *Host) buildRuntimeParams() runtime.BuildParams {
 			Observe:        h.recordJudgeDecision,
 			Recording:      rec,
 		})
+		// NO HUMAN NEEDED: an escalation would fall through to prompting the
+		// human. In autonomous mode it becomes a revise — the call is denied
+		// with the judge's reason and the agent takes a safer step instead.
+		if rt.cfg.Autonomous && !result.Allow && !result.Revise && result.Err == nil {
+			reason := autonomousNoHumanReason
+			if result.Reason != "" {
+				reason += " (judge: " + result.Reason + ")"
+			}
+			return runtime.PermJudgeResult{Revise: true, Reason: "autopilot: " + reason}
+		}
+		return result
 	}
 	params.BashPromptResponder = func(ctx context.Context) tool.BashPromptResponder {
 		if !h.autopilotEngaged() || !h.liveAutopilotConfig().Steers.BashPrompt {

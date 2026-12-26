@@ -46,6 +46,11 @@ func (h *Host) openAutopilotPanel() {
 func (h *Host) applyAutopilotConfig(cfg setting.AutoPilotSettings) {
 	live := h.autoPilot
 	next := cfg.Clone()
+	// NO HUMAN NEEDED is normalized on the way in: saving it from any path
+	// (panel toggle, preset import) engages every driving steer.
+	if next.Autonomous {
+		next.EngageAutonomous()
+	}
 	next.MissionState = live.MissionState
 	if strings.TrimSpace(next.Mission) != strings.TrimSpace(live.Mission) {
 		next.MissionState = ""
@@ -53,6 +58,13 @@ func (h *Host) applyAutopilotConfig(cfg setting.AutoPilotSettings) {
 		h.beforeGoal = nil
 	}
 	h.autoPilot = next
+	if next.Autonomous && next.MissionState == setting.MissionRunning {
+		h.mode = setting.ModeAutoPilot
+		if h.sessionPerms != nil {
+			h.sessionPerms.SetMode(h.mode)
+		}
+		h.syncUltraworkState()
+	}
 	h.rebuildAutopilotJudge()
 	_ = setting.UpdateAutoPilotAt(autopilotWithoutSessionFields(next), setting.ScopeUser)
 	if h.settings != nil {

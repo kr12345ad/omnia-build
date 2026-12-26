@@ -69,6 +69,15 @@ func (h *Host) showApprovalNow(req *runtime.PermGateRequest) {
 	if req == nil || req.Context.Err() != nil {
 		return
 	}
+	if h.autonomousActive() {
+		// NO HUMAN NEEDED: never surface a prompt. Deny with feedback the
+		// agent can act on (smaller/safer step) instead of blocking the run.
+		select {
+		case req.Response <- runtime.PermGateResponse{By: "autopilot", Reason: autonomousNoHumanReason}:
+		case <-req.Context.Done():
+		}
+		return
+	}
 	view, err := ask.PreparePermission(req, h.cwd, h.mode.PersistenceName(), h.settings, h.sessionPerms)
 	if err != nil {
 		select {
@@ -184,6 +193,9 @@ func (h *Host) requestWorkerApproval(ctx context.Context, taskID string, view *p
 	if ctx.Err() != nil {
 		return false, ctx.Err().Error()
 	}
+	if h.autonomousActive() {
+		return false, autonomousNoHumanReason
+	}
 	type result struct {
 		allow  bool
 		reason string
@@ -277,6 +289,9 @@ func (h *Host) askUserQuestionWithCaller(ctx context.Context, req *tool.Question
 		return nil, nil
 	}
 	if resp, ok := h.tryAutopilotAnswerQuestion(ctx, req); ok {
+		return resp, nil
+	}
+	if resp, ok := h.tryAutonomousAnswerQuestion(ctx, req); ok {
 		return resp, nil
 	}
 	replyCh := make(chan *tool.QuestionResponse, 1)

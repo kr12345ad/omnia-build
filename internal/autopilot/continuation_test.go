@@ -44,6 +44,38 @@ func TestContinuationGates(t *testing.T) {
 	}
 }
 
+// Autonomous (NO HUMAN NEEDED) never hands back: the continuation cap and
+// the recovery bound do not apply, and a non-resumable stop is reassessed
+// by the judge instead of pausing — except a user interrupt, which always
+// stops the driving.
+func TestContinuationAutonomousNeverHandsBack(t *testing.T) {
+	cfg := setting.AutoPilotSettings{MissionState: setting.MissionRunning, MaxContinuations: 2, Autonomous: true}
+	cfg.Steers.TurnEnd = true
+	c := Continuation{Config: cfg, Engaged: true, Used: 500}
+
+	if got, _ := c.TurnEnd(core.StopEndTurn); got != Decide {
+		t.Errorf("TurnEnd over cap = %v, want Decide", got)
+	}
+	if !c.CanKick() {
+		t.Error("CanKick = false over cap, want true")
+	}
+	if got := c.Recovery(99); got != Decide {
+		t.Errorf("Recovery after 99 failures = %v, want Decide", got)
+	}
+	if got, situation := c.TurnEnd(core.StopHook); got != Decide || situation == "" {
+		t.Errorf("TurnEnd(hook stop) = (%v,%q), want a Decide with reassessment detail", got, situation)
+	}
+	if got, _ := c.TurnEnd(core.StopCanceled); got != Pause {
+		t.Errorf("TurnEnd(canceled) = %v, want Pause (user interrupt always wins)", got)
+	}
+	// A finite hand-set cap still does not apply while autonomous.
+	cfg.MaxContinuations = 1
+	c.Config = cfg
+	if got := c.Recovery(99); got != Decide {
+		t.Errorf("Recovery with finite cap = %v, want Decide", got)
+	}
+}
+
 func TestStartBudget(t *testing.T) {
 	for _, tc := range []struct {
 		name              string

@@ -111,6 +111,35 @@ Sets the mission running, enables both reply switches and **Advance mission**,
 and starts with no turn limit. `/goal clear` drops the mission. The switches
 rewind to what `/goal` found when the mission ends or is cleared.
 
+## /auto — NO HUMAN NEEDED
+
+```
+/auto migrate the parser to the new AST package and make every test pass
+```
+
+Autopilot's fully autonomous option. `/auto <goal>` starts a mission where
+**nothing ever asks you anything**: every steer is driven by the judge, the
+continuation cap is lifted, and the run only stops when the judge verifies
+the goal is done (or documents a hard external blocker and finishes).
+
+- Permission escalations that would normally prompt you are denied with the
+  judge's reason instead; the agent takes a smaller, safer step and carries on.
+- Agent questions are answered by the judge (forced — deferring to you is not
+  an option), falling back to the conventional/recommended option.
+- Shell yes/no prompts the judge cannot settle are answered **no**, and
+  secret prompts are refused immediately — secrets still never reach a model.
+- A judge decision to pause, a failed assessment, a failed turn, or an
+  exhausted recovery budget all become *continue with a different approach*
+  instead of a handback. Deny rules and the root/home-removal circuit
+  breaker still apply; the sandbox profile still bounds shell commands.
+
+`/auto on` engages the mode for the current mission, `/auto off` disengages
+it and pauses the mission (resumable with `/goal`-style autopilot), and bare
+`/auto` reports status. The same switch lives in the `/autopilot` panel as
+**No human needed**; turning any driving steer off there drops the mode.
+Your own interrupt (Esc/Ctrl-C, `/auto off`) always stops the run — autonomy
+means you are never *required*, not that you cannot intervene.
+
 ## Configuration
 
 ```jsonc
@@ -119,6 +148,7 @@ rewind to what `/goal` found when the mission ends or is cleared.
     "model": "anthropic/claude-haiku-4-5", // empty = session model
     "thinkingEffort": "low",               // empty = model default
     "systemPromptFile": "~/prompts/pilot.md",
+    "autonomous": true,                    // NO HUMAN NEEDED mode (see /auto)
     "maxContinuations": 20,                // -1 = no limit
     "steers": {
       "suggest": true,     // Suggest

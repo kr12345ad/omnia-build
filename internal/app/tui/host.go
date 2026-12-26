@@ -173,6 +173,7 @@ type Host struct {
 	autopilotDeciding       bool
 	autopilotContinuations  int
 	autopilotRecoveries     int
+	autonomousJudgeRetries  int
 	autopilotOfferDismissed bool
 	beforeGoal              *setting.AutoPilotSettings
 	judgeApprovals          atomic.Int64

@@ -6,6 +6,7 @@ type Intent struct {
 	MissionState     string `json:"missionState,omitempty"`
 	Mission          string `json:"mission,omitempty"`
 	UserRequest      string `json:"userRequest,omitempty"`
+	Autonomous       bool   `json:"autonomous,omitempty"`
 	RequestTruncated bool   `json:"requestTruncated,omitempty"`
 }
 

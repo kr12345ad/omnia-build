@@ -45,7 +45,20 @@ var questionSchema = ai.SchemaOf[questionReply]("Selections for the pending agen
 
 // AnswerAgentQuestion makes one attempt. It returns the exact option labels for
 // the tool response, or nil to let a human answer. IDs are local to this request.
+const autonomousQuestionTask = "The main agent is waiting for choices and NO HUMAN will ever answer: this is a fully autonomous run. You must answer every question — deferring is not an option. Choose the smallest compatible option following existing project conventions, preferring reversible changes. If a choice is genuinely a matter of preference, pick the conventional default and note that the agent may revisit it. Never invent an option or supply free text.\n\nRespond with ONLY a JSON object:\n{\"action\":\"answer\", \"answers\":[{\"questionId\":\"q1\", \"optionIds\":[\"q1-o1\"]}]}.\nFor answer, use only IDs from the payload and answer every question exactly once. Choose one option for single-select, or one or more distinct options for multi-select."
+
+// AnswerAgentQuestionForced is AnswerAgentQuestion for autonomous runs: the
+// judge may not defer, so a defer reply is treated as no decision and the
+// caller falls back to its own default selection.
+func (r *Judge) AnswerAgentQuestionForced(ctx context.Context, req *tool.QuestionRequest, intent Intent, observations []Observation, admission llm.CompletionAdmission) (map[int][]string, error) {
+	return r.answerAgentQuestion(ctx, req, intent, observations, admission, autonomousQuestionTask, true)
+}
+
 func (r *Judge) AnswerAgentQuestion(ctx context.Context, req *tool.QuestionRequest, intent Intent, observations []Observation, admission llm.CompletionAdmission) (map[int][]string, error) {
+	return r.answerAgentQuestion(ctx, req, intent, observations, admission, questionTask, false)
+}
+
+func (r *Judge) answerAgentQuestion(ctx context.Context, req *tool.QuestionRequest, intent Intent, observations []Observation, admission llm.CompletionAdmission, task string, forced bool) (map[int][]string, error) {
 	if req == nil || len(req.Questions) == 0 {
 		return nil, nil
 	}
@@ -76,11 +89,17 @@ func (r *Judge) AnswerAgentQuestion(ctx context.Context, req *tool.QuestionReque
 	if len(payload) > 16<<10 {
 		return nil, nil // don't truncate choice text and change its meaning
 	}
-	content, err := r.infer(ctx, questionTask+"\n\n"+payload, questionSchema, admission)
+	content, err := r.infer(ctx, task+"\n\n"+payload, questionSchema, admission)
 	if err != nil {
 		return nil, err
 	}
-	return parseQuestionReply(content, questions)
+	answers, err := parseQuestionReply(content, questions)
+	if forced && err == nil && answers == nil {
+		// A defer (or an empty forced reply) decides nothing; the caller
+		// applies its deterministic default instead of asking a human.
+		return nil, nil
+	}
+	return answers, err
 }
 
 func parseQuestionReply(content string, questions []indexedQuestion) (map[int][]string, error) {

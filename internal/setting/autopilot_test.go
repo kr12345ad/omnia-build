@@ -138,6 +138,45 @@ func TestAutoPilotEngageDriving(t *testing.T) {
 	}
 }
 
+// EngageAutonomous is the NO HUMAN NEEDED configuration: every steer the
+// judge can answer is on — including permission review, whose explicit off
+// it overrides because the user turning the mode on is the consent — and
+// the cap is lifted. It survives clone, equality, and settings merge.
+func TestAutoPilotEngageAutonomous(t *testing.T) {
+	off := false
+	cfg := AutoPilotSettings{MaxContinuations: 5, Steers: SteerSettings{Permission: &off}}
+	cfg.EngageAutonomous()
+
+	if !cfg.Autonomous {
+		t.Error("EngageAutonomous left Autonomous off")
+	}
+	if !cfg.Steers.BashPrompt || !cfg.Steers.Question || !cfg.Steers.TurnEnd {
+		t.Errorf("EngageAutonomous left a driving steer off: %+v", cfg.Steers)
+	}
+	if !cfg.Steers.PermissionOn() {
+		t.Error("EngageAutonomous left the permission steer off")
+	}
+	if !cfg.ContinuationsUnlimited() {
+		t.Errorf("EngageAutonomous left the cap at %d, want uncapped", cfg.MaxContinuations)
+	}
+	if cfg.IsZero() {
+		t.Error("an autonomous config should not be zero")
+	}
+	if cfg.Equal(AutoPilotSettings{Autonomous: false, Steers: cfg.Steers, MaxContinuations: cfg.MaxContinuations}) {
+		t.Error("Equal ignored the Autonomous flag")
+	}
+	if !cfg.Clone().Autonomous {
+		t.Error("Clone dropped Autonomous")
+	}
+	var d Data
+	if err := json.Unmarshal([]byte(`{"autoPilot":{"autonomous":true}}`), &d); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if !mergeSettings(&d, NewData()).AutoPilot.Autonomous {
+		t.Error("merge dropped the autonomous flag")
+	}
+}
+
 func TestAutoPilotCloneAndIsZero(t *testing.T) {
 	if !(AutoPilotSettings{}).IsZero() {
 		t.Error("empty config should be zero")

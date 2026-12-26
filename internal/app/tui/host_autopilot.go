@@ -56,6 +56,7 @@ func (s *autopilotSnapshot) intent() judge.Intent {
 	return judge.Intent{
 		Mission:     strings.TrimSpace(s.cfg.Mission),
 		UserRequest: s.userRequest,
+		Autonomous:  s.cfg.Autonomous,
 	}
 }
 
@@ -189,6 +190,28 @@ func (h *Host) autopilotEngaged() bool {
 		return h.sessionPerms.CurrentMode() == setting.ModeAutoPilot
 	}
 	return h.mode == setting.ModeAutoPilot
+}
+
+// autonomousNoHumanReason is the feedback an agent sees when a call that
+// would have prompted a human is denied instead. Denial (never a hang) is
+// what lets the run adapt: split the step, shrink it, or verify it another way.
+const autonomousNoHumanReason = "autonomous mode: no human available — choose a safer, smaller, reversible alternative instead of this call"
+
+// autonomousActive reports whether the NO HUMAN NEEDED mode is driving a
+// running mission right now. It reads the published snapshot so steer
+// goroutines off the UI thread can use it safely.
+func (h *Host) autonomousActive() bool {
+	if !h.autopilotEngaged() {
+		return false
+	}
+	if rt := h.autopilotSnap.Load(); rt != nil {
+		return rt.cfg.Autonomous && rt.cfg.MissionState == setting.MissionRunning
+	}
+	return h.autoPilot.Autonomous && h.autoPilot.MissionState == setting.MissionRunning
+}
+
+func autonomousPivotInstruction(mission string, trigger autopilotTrigger) string {
+	return autopilot.StepContext{Event: trigger.event, Mission: mission, Autonomous: true}.AutonomousPivotInstruction()
 }
 
 func (h *Host) liveAutopilotConfig() setting.AutoPilotSettings {
@@ -355,17 +378,32 @@ func (r hostBashPromptResponder) Choose(ctx context.Context, command string, pro
 		log.Logger().Error("failed to record Bash prompt decision")
 	}
 	if err != nil || !current() {
+		// NO HUMAN NEEDED: a skipped answer would fall through to prompting
+		// the human, so an autonomous run answers "no" — the step is refused
+		// and the agent adapts instead of waiting.
+		if r.host.autonomousActive() {
+			return tool.BashPromptNo
+		}
 		return ""
 	}
 	switch reply {
 	case tool.BashPromptYes, tool.BashPromptNo:
 		return reply
 	default:
+		if r.host.autonomousActive() {
+			return tool.BashPromptNo
+		}
 		return ""
 	}
 }
 
 func (r hostBashPromptResponder) RequestSecret(ctx context.Context, prompt string) (string, bool) {
+	// Secrets never go to a model, and in autonomous mode nobody will type
+	// one either: refuse at once so the command fails fast and the agent
+	// finds a non-secret path (or reports the blocker at finish).
+	if r.host.autonomousActive() {
+		return "", false
+	}
 	return r.host.requestSecret(ctx, prompt)
 }
 
@@ -432,6 +470,109 @@ func (h *Host) tryAutopilotAnswerQuestion(ctx context.Context, req *tool.Questio
 		})
 	}
 	return &tool.QuestionResponse{RequestID: req.ID, Answers: res.answers}, true
+}
+
+// ── Autonomous question answering (NO HUMAN NEEDED) ─────────────────────────
+
+const autonomousQuestionBudget = 15 * time.Second
+
+// tryAutonomousAnswerQuestion is the fallback behind
+// tryAutopilotAnswerQuestion: the ordinary judge may defer a question to the
+// human, but an autonomous run has no human to defer to. A forced judge pass
+// (defer is not an option) runs first; if it cannot decide either, a
+// deterministic default selection is returned so the turn never blocks.
+func (h *Host) tryAutonomousAnswerQuestion(ctx context.Context, req *tool.QuestionRequest) (*tool.QuestionResponse, bool) {
+	if req == nil || !h.autonomousActive() {
+		return nil, false
+	}
+	notice := func(text string) {
+		if h.engine != nil {
+			h.engine.Update(func() {
+				h.addNotice(chat.NoticeInfo, oldchat.RenderAutopilotNote(text, false))
+			})
+		}
+	}
+	rt := h.autopilotSnap.Load()
+	if rt != nil && rt.judge != nil && rt.judge.Available() && rt.sessionID == h.sessionID() {
+		qCtx, cancel := context.WithTimeout(ctx, autonomousQuestionBudget)
+		defer cancel()
+		var scope *session.Completion
+		if h.session != nil {
+			scope = h.session.Completion(session.PurposeAutopilot)
+		}
+		observations := h.recentObservations(2000)
+		type forcedRes struct {
+			answers map[int][]string
+			err     error
+		}
+		ch := make(chan forcedRes, 1)
+		go func() {
+			var admission llm.CompletionAdmission
+			if scope != nil {
+				admission = scope.Admission()
+			}
+			ans, err := rt.judge.AnswerAgentQuestionForced(qCtx, req, rt.intent(), observations, admission)
+			ch <- forcedRes{answers: ans, err: err}
+		}()
+		var res forcedRes
+		select {
+		case res = <-ch:
+		case <-qCtx.Done():
+			if scope != nil {
+				_ = scope.Close()
+			}
+		}
+		if res.err == nil && len(res.answers) > 0 && qCtx.Err() == nil &&
+			h.autopilotSnap.Load() == rt && h.autonomousActive() {
+			if scope != nil {
+				_ = scope.Finish(context.Background())
+			}
+			notice("autonomous: answered for you")
+			return &tool.QuestionResponse{RequestID: req.ID, Answers: res.answers}, true
+		}
+		if scope != nil {
+			_ = scope.Close()
+		}
+	}
+	if answers := autonomousQuestionAnswers(req); answers != nil {
+		notice("autonomous: chose the conventional default")
+		return &tool.QuestionResponse{RequestID: req.ID, Answers: answers}, true
+	}
+	return nil, false
+}
+
+// autonomousQuestionAnswers picks a deterministic default per question: every
+// option the agent itself marked recommended/default, else the first option.
+func autonomousQuestionAnswers(req *tool.QuestionRequest) map[int][]string {
+	if req == nil || len(req.Questions) == 0 {
+		return nil
+	}
+	out := make(map[int][]string, len(req.Questions))
+	for i, q := range req.Questions {
+		if len(q.Options) == 0 {
+			continue
+		}
+		var picks []string
+		for _, opt := range q.Options {
+			hay := strings.ToLower(opt.Label + " " + opt.Description)
+			if strings.Contains(hay, "recommend") || strings.Contains(hay, "default") ||
+				strings.Contains(hay, "standard") || strings.Contains(hay, "conventional") ||
+				strings.Contains(hay, "simplest") {
+				picks = append(picks, opt.Label)
+			}
+		}
+		if len(picks) == 0 {
+			picks = []string{q.Options[0].Label}
+		}
+		if !q.MultiSelect && len(picks) > 1 {
+			picks = picks[:1]
+		}
+		out[i] = picks
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // ── Mission lifecycle, continuation, recovery, and /goal ────────────────────
@@ -513,6 +654,7 @@ func (h *Host) autopilotDecide(trigger autopilotTrigger) bool {
 		Mission:    mission,
 		StopReason: trigger.result.StopReason,
 		Detail:     trigger.detail,
+		Autonomous: ar.Autonomous,
 	}
 	if trigger.event != autopilot.MissionStart {
 		in.Observations = h.recentObservations(3000)
@@ -568,6 +710,13 @@ func (h *Host) handleAutopilotDecision(r *autopilotRequest, trigger autopilotTri
 		return
 	}
 	if !ready || h.compacting {
+		// NO HUMAN NEEDED: transient unreadiness (a draft in the composer, a
+		// snapshot churn, a judge hiccup) must not hand the mission back.
+		// Re-run the assessment on a backoff until it can proceed.
+		if h.autoPilot.Autonomous && sameMission {
+			h.scheduleAutonomousRetry(trigger)
+			return
+		}
 		h.pauseMissionNotify()
 		if err != nil {
 			h.addNotice(chat.NoticeWarning, autopilotHandbackNotice(widgets.TruncateText(err.Error(), 120)))
@@ -576,11 +725,20 @@ func (h *Host) handleAutopilotDecision(r *autopilotRequest, trigger autopilotTri
 		return
 	}
 	if err == nil {
+		h.autonomousJudgeRetries = 0
 		switch decision.Action {
 		case autopilot.ContinueMission:
 			h.submitAutopilotInstruction(decision.Instruction, r.take(), trigger)
 			return
-		case autopilot.CompleteMission, autopilot.PauseMission:
+		case autopilot.PauseMission:
+			if h.autoPilot.Autonomous {
+				// The judge tried to hand back; an autonomous run instead
+				// reassesses and takes a different step.
+				h.submitAutopilotInstruction(autonomousPivotInstruction(strings.TrimSpace(r.mission), trigger), r.take(), trigger)
+				return
+			}
+			fallthrough
+		case autopilot.CompleteMission:
 			status := setting.MissionPaused
 			if decision.Action == autopilot.CompleteMission {
 				status = setting.MissionDone
@@ -599,6 +757,13 @@ func (h *Host) handleAutopilotDecision(r *autopilotRequest, trigger autopilotTri
 			}
 		}
 	}
+	if h.autoPilot.Autonomous && sameMission {
+		// The judge call itself failed (provider hiccup, timeout): retry the
+		// assessment on a backoff instead of handing back to a human who is
+		// not part of this run.
+		h.scheduleAutonomousRetry(trigger)
+		return
+	}
 	h.pauseMissionNotify()
 	detail := ""
 	if err != nil {
@@ -606,6 +771,30 @@ func (h *Host) handleAutopilotDecision(r *autopilotRequest, trigger autopilotTri
 	}
 	h.addNotice(chat.NoticeInfo, autopilotHandbackNotice(detail))
 	h.autopilotStandDown(trigger)
+}
+
+// scheduleAutonomousRetry re-runs the mission assessment after a backoff
+// while the autonomous mission is still running. It never pauses the
+// mission and never waits for input: the first notice explains the retry,
+// later ones stay quiet.
+func (h *Host) scheduleAutonomousRetry(trigger autopilotTrigger) {
+	h.autonomousJudgeRetries++
+	delay := autopilotRecoveryBackoff * time.Duration(min(h.autonomousJudgeRetries, 6))
+	if h.autonomousJudgeRetries == 1 {
+		h.addNotice(chat.NoticeInfo, oldchat.RenderAutopilotNote("autonomous: assessment unavailable — retrying in "+delay.String(), false))
+	}
+	time.AfterFunc(delay, func() {
+		if h.engine != nil {
+			h.engine.Update(func() {
+				if !h.autoPilot.Autonomous || h.autoPilot.MissionState != setting.MissionRunning {
+					return
+				}
+				if !h.autopilotKick(trigger.event) {
+					h.scheduleAutonomousRetry(trigger)
+				}
+			})
+		}
+	})
 }
 
 func (h *Host) autopilotStandDown(trigger autopilotTrigger) {
@@ -638,6 +827,9 @@ func (h *Host) submitAutopilotInstruction(instruction string, completion *sessio
 }
 
 func (h *Host) continuationCount() string {
+	if h.autoPilot.Autonomous && h.autoPilot.MissionState == setting.MissionRunning {
+		return fmt.Sprintf("autonomous · step %d", h.autopilotContinuations)
+	}
 	if h.autoPilot.ContinuationsUnlimited() {
 		return fmt.Sprintf("step %d", h.autopilotContinuations)
 	}
@@ -699,11 +891,23 @@ func (h *Host) handleAutopilotRecover(r *autopilotRequest, failure string) {
 		return
 	}
 	if !h.autopilotDecide(autopilotTrigger{event: autopilot.MissionRecovery, detail: failure}) {
+		if h.autoPilot.Autonomous {
+			h.scheduleAutonomousRetry(autopilotTrigger{event: autopilot.MissionRecovery, detail: failure})
+			return
+		}
 		h.pauseMissionNotify()
 	}
 }
 
 func (h *Host) startGoal(goal string) {
+	h.startGoalMode(goal, h.autoPilot.Autonomous)
+}
+
+// startGoalMode starts a mission. With autonomous set, the run is the NO
+// HUMAN NEEDED mode: every steer engaged, judge answering everything, no
+// handbacks. A goal started while the persisted autopilot config already
+// has autonomous on keeps it.
+func (h *Host) startGoalMode(goal string, autonomous bool) {
 	if h.beforeGoal == nil {
 		before := h.autoPilot.Clone()
 		h.beforeGoal = &before
@@ -711,8 +915,13 @@ func (h *Host) startGoal(goal string) {
 	h.cancelAutopilot()
 	h.autoPilot.Mission = goal
 	h.autoPilot.MissionState = setting.MissionRunning
-	h.autopilotContinuations, h.autopilotRecoveries = 0, 0
-	h.autoPilot.EngageDriving()
+	h.autopilotContinuations, h.autopilotRecoveries, h.autonomousJudgeRetries = 0, 0, 0
+	if autonomous {
+		h.autoPilot.EngageAutonomous()
+	} else {
+		h.autoPilot.EngageDriving()
+		h.autoPilot.Autonomous = false
+	}
 	h.mode = setting.ModeAutoPilot
 	if h.sessionPerms != nil {
 		h.sessionPerms.SetMode(h.mode)
@@ -720,12 +929,79 @@ func (h *Host) startGoal(goal string) {
 	h.syncUltraworkState()
 	h.rebuildAutopilotJudge()
 	h.refreshStatus()
-	h.addNotice(chat.NoticeSuccess, oldchat.RenderAutopilotNote("goal set: "+goal, false))
+	if autonomous {
+		h.addNotice(chat.NoticeSuccess, oldchat.RenderAutopilotNote("autonomous goal · no human needed: "+goal, false))
+	} else {
+		h.addNotice(chat.NoticeSuccess, oldchat.RenderAutopilotNote("goal set: "+goal, false))
+	}
 	if h.streaming {
 		return
 	}
 	if !h.autopilotKick(autopilot.MissionStart) {
+		if autonomous {
+			h.scheduleAutonomousRetry(autopilotTrigger{event: autopilot.MissionStart})
+			return
+		}
 		h.pauseMission()
+	}
+}
+
+// handleAutoCommand is the /auto entry point: /auto <goal> starts a fully
+// autonomous run, /auto on engages NO HUMAN NEEDED for the current mission,
+// /auto off stands it down (mission paused, resumable), bare /auto reports.
+func (h *Host) handleAutoCommand(args string) {
+	args = strings.TrimSpace(args)
+	switch strings.ToLower(args) {
+	case "off", "stop", "clear":
+		if !h.autoPilot.Autonomous && strings.TrimSpace(h.autoPilot.Mission) == "" {
+			h.addNotice(chat.NoticeInfo, "Autonomous mode is off. /auto <goal> starts a fully autonomous run.")
+			return
+		}
+		h.cancelAutopilot()
+		h.autoPilot.Autonomous = false
+		h.rebuildAutopilotJudge()
+		h.pauseMission()
+		h.refreshStatus()
+		h.addNotice(chat.NoticeInfo, oldchat.RenderAutopilotNote("autonomous off · mission paused; /goal resumes normal autopilot", true))
+	case "on":
+		if strings.TrimSpace(h.autoPilot.Mission) == "" {
+			h.addNotice(chat.NoticeWarning, "No mission yet. /auto <goal> starts one, fully autonomous.")
+			return
+		}
+		if used, _ := h.continuationPolicy().StartBudget(); used > 0 {
+			h.autopilotContinuations = used
+		}
+		h.autoPilot.EngageAutonomous()
+		h.autoPilot.MissionState = setting.MissionRunning
+		h.mode = setting.ModeAutoPilot
+		if h.sessionPerms != nil {
+			h.sessionPerms.SetMode(h.mode)
+		}
+		h.syncUltraworkState()
+		h.rebuildAutopilotJudge()
+		h.refreshStatus()
+		h.addNotice(chat.NoticeSuccess, oldchat.RenderAutopilotNote("no human needed — autonomous on for the running mission", false))
+		if !h.streaming && !h.autopilotKick(autopilot.MissionResume) {
+			h.scheduleAutonomousRetry(autopilotTrigger{event: autopilot.MissionResume})
+		}
+	case "":
+		mission := strings.TrimSpace(h.autoPilot.Mission)
+		switch {
+		case h.autonomousActive():
+			h.addNotice(chat.NoticeInfo, oldchat.RenderAutopilotNote(fmt.Sprintf("autonomous · no human needed · step %d · %s", h.autopilotContinuations, mission), false))
+		case h.autoPilot.Autonomous:
+			h.addNotice(chat.NoticeInfo, "Autonomous is configured but no mission is running. /auto <goal> starts one.")
+		case mission != "":
+			h.addNotice(chat.NoticeInfo, "Mission set, autonomous off. /auto on engages NO HUMAN NEEDED; /auto off stands down.")
+		default:
+			h.addNotice(chat.NoticeInfo, "Autonomous off. /auto <goal> — autopilot drives to done and never asks you anything.")
+		}
+	default:
+		goal := args
+		if len(goal) > 3 && strings.EqualFold(goal[:3], "on ") {
+			goal = strings.TrimSpace(goal[3:])
+		}
+		h.startGoalMode(goal, true)
 	}
 }
 

@@ -292,7 +292,10 @@ func (p *AutopilotSelector) rows() []apRow {
 	advanceRow := apRow{
 		kind: apRowToggle, label: "Advance mission", on: s.Steers.TurnEnd,
 		desc: continueLimit(s), idle: !p.driving,
-		act:    func(p *AutopilotSelector) { p.snap.Steers.TurnEnd = !p.snap.Steers.TurnEnd },
+		act: func(p *AutopilotSelector) {
+			p.snap.Steers.TurnEnd = !p.snap.Steers.TurnEnd
+			p.syncAutonomous()
+		},
 		adjust: stepContinuations,
 	}
 	if strings.TrimSpace(s.Mission) == "" {
@@ -327,12 +330,29 @@ func (p *AutopilotSelector) rows() []apRow {
 		{kind: apRowEntry, label: "Model", desc: "which model makes the calls", value: modelValue(s), idle: !p.driving,
 			act: (*AutopilotSelector).beginModelPick},
 		{kind: apRowToggle, label: "Review tool calls", desc: "within permission rules", on: s.Steers.PermissionOn(), idle: !p.driving,
-			act: func(p *AutopilotSelector) { flip(&p.snap.Steers.Permission, p.snap.Steers.PermissionOn()) }},
+			act: func(p *AutopilotSelector) {
+				flip(&p.snap.Steers.Permission, p.snap.Steers.PermissionOn())
+				p.syncAutonomous()
+			}},
 		{kind: apRowToggle, label: "Shell prompts", desc: "reply to running commands", on: s.Steers.BashPrompt, idle: !p.driving,
-			act: func(p *AutopilotSelector) { p.snap.Steers.BashPrompt = !p.snap.Steers.BashPrompt }},
+			act: func(p *AutopilotSelector) {
+				p.snap.Steers.BashPrompt = !p.snap.Steers.BashPrompt
+				p.syncAutonomous()
+			}},
 		{kind: apRowToggle, label: "Answer agent questions", desc: "choose on your behalf", on: s.Steers.Question, idle: !p.driving,
-			act: func(p *AutopilotSelector) { p.snap.Steers.Question = !p.snap.Steers.Question }},
+			act: func(p *AutopilotSelector) {
+				p.snap.Steers.Question = !p.snap.Steers.Question
+				p.syncAutonomous()
+			}},
 		advanceRow,
+		{kind: apRowToggle, label: "No human needed", desc: "fully autonomous · never asks you", on: s.Autonomous, idle: !p.driving,
+			act: func(p *AutopilotSelector) {
+				if p.snap.Autonomous {
+					p.snap.Autonomous = false
+				} else {
+					p.snap.EngageAutonomous()
+				}
+			}},
 		{kind: apRowSpacer},
 		{kind: apRowEntry, label: "Save preset…", desc: "reuse this setup in other sessions",
 			act: (*AutopilotSelector).beginExport},
@@ -390,10 +410,22 @@ func stepLadder(ladder []int, cur, step int, rank func(int) int) (int, bool) {
 }
 
 func continueLimit(s setting.AutoPilotSettings) string {
+	if s.Autonomous {
+		return "no human needed · no limit"
+	}
 	if s.ContinuationsUnlimited() {
 		return "no limit"
 	}
 	return strconv.Itoa(s.ResolvedMaxContinuations()) + "-turn limit"
+}
+
+// syncAutonomous drops NO HUMAN NEEDED when a driving steer it depends on is
+// switched off by hand (mirrors the overlay panel).
+func (p *AutopilotSelector) syncAutonomous() {
+	s := &p.snap
+	if s.Autonomous && !(s.Steers.TurnEnd && s.Steers.BashPrompt && s.Steers.Question && s.Steers.PermissionOn()) {
+		s.Autonomous = false
+	}
 }
 
 // missionValue is the Mission row's value: the text and where its run stands,

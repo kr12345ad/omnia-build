@@ -26,6 +26,51 @@ func renderPlain(c tui.Component, w, h int) string {
 	return strings.Join(out, "\n")
 }
 
+func TestAutopilotNoHumanNeededRow(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	p := NewAutopilot(setting.AutoPilotSettings{Mission: "ship it"}, AutopilotCallbacks{Driving: true})
+	p.SetFocused(true)
+
+	findRow := func(label string) *apRow {
+		rows := p.rows()
+		for i := range rows {
+			if rows[i].label == label {
+				return &rows[i]
+			}
+		}
+		return nil
+	}
+	row := findRow("No human needed")
+	if row == nil {
+		t.Fatal("panel is missing the NO HUMAN NEEDED row")
+	}
+	if row.on {
+		t.Fatal("No human needed should start off")
+	}
+	row.act(p)
+	if !p.snap.Autonomous {
+		t.Fatal("toggling No human needed left Autonomous off")
+	}
+	if !p.snap.Steers.TurnEnd || !p.snap.Steers.BashPrompt || !p.snap.Steers.Question || !p.snap.Steers.PermissionOn() {
+		t.Fatalf("autonomous left a driving steer off: %+v", p.snap.Steers)
+	}
+	if !p.snap.ContinuationsUnlimited() {
+		t.Fatalf("autonomous left the cap at %d, want uncapped", p.snap.MaxContinuations)
+	}
+	if got := findRow("Advance mission"); got == nil || !strings.Contains(got.desc, "no human needed") {
+		t.Fatalf("advance row desc = %+v, want the no-human-needed label", got)
+	}
+	// Switching a steer the mode depends on off drops the mode.
+	shell := findRow("Shell prompts")
+	if shell == nil {
+		t.Fatal("missing Shell prompts row")
+	}
+	shell.act(p)
+	if p.snap.Autonomous {
+		t.Fatal("turning Shell prompts off should drop NO HUMAN NEEDED")
+	}
+}
+
 func TestAutopilotMenuCanonicalSectionsAndRows(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	p := NewAutopilot(setting.AutoPilotSettings{}, AutopilotCallbacks{
@@ -187,8 +232,8 @@ func TestAutopilotMissionSystemModelAndPresetSubViews(t *testing.T) {
 		t.Fatalf("picked model=%q effort=%q, want anthropic/claude-haiku-4-5 low", p.snap.Model, p.snap.ThinkingEffort)
 	}
 
-	// 4. Save preset (5 downs: Review -> Shell -> Answer -> Advance -> Save preset…).
-	for range 5 {
+	// 4. Save preset (6 downs: Review -> Shell -> Answer -> Advance -> No human needed -> Save preset…).
+	for range 6 {
 		p.HandleKey(term.KeyEvent{Code: term.KeyDown})
 	}
 	p.HandleKey(term.KeyEvent{Code: term.KeyEnter})

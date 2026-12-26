@@ -393,6 +393,10 @@ func (h *Host) handleSlashCommand(text string) bool {
 		h.handleGoalCommand(args)
 		return true
 
+	case "auto":
+		h.handleAutoCommand(args)
+		return true
+
 	case "trust":
 		h.handleTrustCommand()
 		return true
@@ -617,6 +621,7 @@ func (h *Host) openCommandPalette() {
 		{ID: "/undo", Name: "Undo Last Turn", Meta: "/undo", Description: "Revert the last user message, its replies, and its file changes"},
 		{ID: "/changes", Name: "Review Changes", Meta: "/changes", Description: "Review pending changes hunk by hunk: accept, revert, or commit"},
 		{ID: "/team", Name: "Team Worktrees", Meta: "/team", Description: "Run parallel agents in separate git worktrees and merge the winner"},
+		{ID: "/auto", Name: "Autonomous Goal (No Human Needed)", Meta: "/auto", Description: "Hand autopilot a goal and walk away — it drives to done and never asks you anything"},
 		{ID: "/review", Name: "Review Changes", Meta: "/review", Description: "Ask the model to review the pending diff before committing"},
 		{ID: "/redo", Name: "Redo Last Turn", Meta: "/redo", Description: "Restore the last undone user message, its replies, and its file changes"},
 		{ID: "/tree", Name: "Session Tree", Meta: "/tree", Description: "Browse and switch branches in this session"},

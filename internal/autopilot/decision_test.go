@@ -8,6 +8,26 @@ import (
 	"github.com/genai-io/san/internal/core"
 )
 
+func TestStepPromptAutonomousRule(t *testing.T) {
+	base := StepContext{Event: MissionTurnEnd, Mission: "ship it", StopReason: core.StopEndTurn}
+	if prompt := StepPrompt(base); strings.Contains(prompt, "NO HUMAN NEEDED") {
+		t.Error("non-autonomous prompt must not carry the autonomous rule")
+	}
+	auto := base
+	auto.Autonomous = true
+	prompt := StepPrompt(auto)
+	if !strings.Contains(prompt, "NO HUMAN NEEDED") || !strings.Contains(prompt, "Never choose pause") {
+		t.Errorf("autonomous prompt is missing the no-handback rule:\n%s", prompt)
+	}
+	pivot := auto.AutonomousPivotInstruction()
+	if !strings.Contains(pivot, "no human will ever step in") || !strings.Contains(pivot, "ship it") && !strings.Contains(pivot, "mission") {
+		t.Errorf("pivot instruction = %q", pivot)
+	}
+	if !strings.Contains(pivot, "Autonomous mission") {
+		t.Errorf("pivot instruction = %q", pivot)
+	}
+}
+
 func TestStopEvidence(t *testing.T) {
 	for _, tc := range []struct {
 		reason               core.StopReason
